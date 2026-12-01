@@ -26,6 +26,7 @@ enum Plan {
 
 enum AiRunKind {
   RESUME_ANALYSIS
+  RESUME_EXTRACTION
 }
 
 enum AiRunStatus {
@@ -75,6 +76,21 @@ enum ResumeAnalysisError {
   INTERNAL
 }
 
+enum ResumeExtractionStatus {
+  NONE
+  QUEUED
+  PROCESSING
+  DONE
+  FAILED
+}
+
+enum ResumeExtractionError {
+  QUOTA_EXCEEDED
+  PROVIDER_UNAVAILABLE
+  INVALID_FILE
+  INTERNAL
+}
+
 model Resume {
   id                  Int                  @id @default(autoincrement())
   name                String
@@ -96,6 +112,26 @@ model Resume {
   @@index([userId])
 }
 
+model ResumeDraft {
+  id                String                 @id
+  user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            Int
+  name              String                 @default("Untitled")
+  json              Json
+  unclassified      Json?
+  warnings          Json?
+  extractionStatus  ResumeExtractionStatus @default(NONE)
+  extractionError   ResumeExtractionError?
+  extractionAiRunId Int?
+  sourceFilename    String?
+  expiresAt         DateTime
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
 // NOTE: for 1 - 1 relationship simply add @unique to the foreign key field
 
 model User {
@@ -106,6 +142,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   resumes             Resume[] // 1 to n relationship with Resume
+  resumeDrafts        ResumeDraft[]
   accounts            Account[] // 1 to 1 relationship with Account
   sessions            Session[] // 1 to n relationship with Session
   resumeRenderWorkers ResumeRenderWorker[]

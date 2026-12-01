@@ -4,6 +4,17 @@ export {
   type ICreateResumeDtoInput,
 } from './create';
 export {
+  CreateResumeDraftSchema,
+  DraftResumeJsonSchema,
+  type ICreateResumeDraftDto,
+  type ICreateResumeDraftDtoInput,
+  type IDraftResumeJson,
+  type IDraftResumeJsonInput,
+  type IUpdateResumeDraftDto,
+  type IUpdateResumeDraftDtoInput,
+  UpdateResumeDraftSchema,
+} from './drafts';
+export {
   type IListResumesQueryDto,
   type IListResumesQueryDtoInput,
   default as ListResumesQuerySchema,
