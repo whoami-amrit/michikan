@@ -1,8 +1,6 @@
 ---
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import type { ImageMetadata } from "astro";
-import { Image } from "astro:assets";
 
 interface Props {
   id: string;
@@ -11,20 +9,9 @@ interface Props {
   description: string;
   bullets: string[];
   reverse?: boolean;
-  imageSrc: ImageMetadata;
-  imageAlt: string;
 }
 
-const {
-  id,
-  label,
-  title,
-  description,
-  bullets,
-  reverse = false,
-  imageSrc,
-  imageAlt,
-} = Astro.props;
+const { id, label, title, description, bullets, reverse = false } = Astro.props;
 ---
 
 <section id={id} class="mx-auto w-full max-w-6xl px-6 py-14 md:py-20">
@@ -33,7 +20,7 @@ const {
   >
     <Card className="border border-dashed border-primary/40 bg-card/60">
       <CardContent className="flex min-h-64 items-center justify-center">
-        <Image class="rounded-lg overflow-clip" src={imageSrc} alt={imageAlt} />
+        <slot />
       </CardContent>
     </Card>
 

@@ -42,6 +42,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { SortableDragHandle, SortableItem, SortableList } from '@/components/ui/sortable';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -171,7 +172,7 @@ function SkillsTab() {
     register,
     formState: { errors },
   } = useFormContext();
-  const { fields, append, remove } = useFieldArray<ICreateResumeDtoInput, 'json.skills'>({
+  const { fields, append, remove, move } = useFieldArray<ICreateResumeDtoInput, 'json.skills'>({
     name: 'json.skills',
   });
 
@@ -181,47 +182,58 @@ function SkillsTab() {
         <ResumeLintFindings fieldName="json.skills" />
         {!!fields.length && (
           <FieldGroup className="hidden sm:flex flex-row gap-4">
+            <div className="w-8 shrink-0" aria-hidden />
             <Field className="w-50 shrink-0">
               <FieldLabel required>Category</FieldLabel>
             </Field>
             <Field className="grow">
               <FieldLabel required>Skills</FieldLabel>
             </Field>
+            <div className="w-8 shrink-0" aria-hidden />
           </FieldGroup>
         )}
-        {fields.map((field, index) => (
-          <Card
-            key={field.id}
-            size="sm"
-            className="px-(--card-spacing) sm:overflow-visible sm:rounded-none sm:bg-transparent sm:p-0 sm:shadow-none sm:ring-0"
-          >
-            <FieldGroup className="flex-col gap-3 sm:flex-row sm:gap-4">
-              <div className="flex items-start justify-between gap-2 sm:contents">
-                <Field className="max-w-60 min-w-0 flex-1 sm:w-50 sm:flex-none">
-                  <Input
-                    {...register(`json.skills.${index}.category`)}
-                    placeholder="Category (Ex. Frontend)"
-                  />
-                  <FieldError errors={[errors.json?.skills?.[index]?.category]} />
-                </Field>
-                <Button
-                  className="w-8 shrink-0 sm:order-last"
-                  variant="destructive"
-                  onClick={() => remove(index)}
+        {!!fields.length && (
+          <SortableList items={fields.map((field) => field.id)} onReorder={move} className="gap-6">
+            {fields.map((field, index) => (
+              <SortableItem key={field.id} id={field.id}>
+                <Card
+                  size="sm"
+                  className="px-(--card-spacing) sm:overflow-visible sm:rounded-none sm:bg-transparent sm:p-0 sm:shadow-none sm:ring-0 group-data-[dragging]/sortable-item:sm:rounded-4xl group-data-[dragging]/sortable-item:sm:bg-card"
                 >
-                  <Icon icon={Cancel01Icon} />
-                </Button>
-              </div>
-              <Field className="grow">
-                <Input
-                  {...register(`json.skills.${index}.skills`)}
-                  placeholder="Skills (e.g. React.js, Vite, ...)"
-                />
-                <FieldError errors={[errors.json?.skills?.[index]?.skills]} />
-              </Field>
-            </FieldGroup>
-          </Card>
-        ))}
+                  <FieldGroup className="flex-col gap-3 sm:flex-row sm:gap-4">
+                    <div className="flex items-start gap-2 sm:contents">
+                      <Field className="max-w-60 min-w-0 flex-1 sm:w-50 sm:flex-none">
+                        <Input
+                          {...register(`json.skills.${index}.category`)}
+                          placeholder="Category (Ex. Frontend)"
+                        />
+                        <FieldError errors={[errors.json?.skills?.[index]?.category]} />
+                      </Field>
+                      <SortableDragHandle
+                        aria-label="Reorder skill category"
+                        className="h-9 w-8 shrink-0"
+                      />
+                      <Button
+                        className="ml-auto w-8 shrink-0 sm:order-last sm:ml-0"
+                        variant="destructive"
+                        onClick={() => remove(index)}
+                      >
+                        <Icon icon={Cancel01Icon} />
+                      </Button>
+                    </div>
+                    <Field className="grow">
+                      <Input
+                        {...register(`json.skills.${index}.skills`)}
+                        placeholder="Skills (e.g. React.js, Vite, ...)"
+                      />
+                      <FieldError errors={[errors.json?.skills?.[index]?.skills]} />
+                    </Field>
+                  </FieldGroup>
+                </Card>
+              </SortableItem>
+            ))}
+          </SortableList>
+        )}
         <div className="flex justify-end">
           <Button variant="secondary" onClick={() => append({ category: '', skills: '' })}>
             <Icon icon={Add01Icon} />
@@ -587,71 +599,78 @@ function ProjectsTab() {
     register,
     formState: { errors },
   } = useFormContext();
-  const { fields, append, remove } = useFieldArray<ICreateResumeDtoInput, 'json.projects'>({
+  const { fields, append, remove, move } = useFieldArray<ICreateResumeDtoInput, 'json.projects'>({
     name: 'json.projects',
   });
 
   return (
     <FieldGroup>
       <FieldSet>
-        {fields.map((_, index) => (
-          <Card key={index}>
-            <CardHeader>
-              <CardTitle>
-                <Field className="w-64">
-                  <FieldLabel required>Project Title</FieldLabel>
-                  <Input
-                    {...register(`json.projects.${index}.title`)}
-                    id={resumeFieldId(`json.projects.${index}.title`)}
-                    placeholder="Ex. Software Engineer"
-                  />
-                  <FieldError errors={[errors.json?.projects?.[index]?.title]} />
-                  <ResumeLintFindings fieldName={`json.projects.${index}.title`} />
-                </Field>
-              </CardTitle>
-              <CardAction>
-                <Button variant="destructive" size="icon-sm" onClick={() => remove(index)}>
-                  <Icon icon={Cancel01Icon} />
-                </Button>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              <FieldGroup className="grid sm:grid-cols-2 gap-4">
-                <Field className="sm:col-span-2">
-                  <div className="flex items-center gap-1.5">
-                    <FieldLabel required>Highlights</FieldLabel>
-                    <HighlightsTipsPopover />
-                  </div>
-                  <Textarea
-                    className="max-h-44"
-                    {...register(`json.projects.${index}.highlights`)}
-                    id={resumeFieldId(`json.projects.${index}.highlights`)}
-                  />
-                  <ResumeLintFindings fieldName={`json.projects.${index}.highlights`} />
-                  <FieldDescription>
-                    Each new line becomes its own bullet point on your resume. Order them from most
-                    impressive and relevant to least.
-                  </FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel>Technologies</FieldLabel>
-                  <Input
-                    {...register(`json.projects.${index}.technologies`)}
-                    placeholder="Next.js, NestJS, Prisma"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel>URL</FieldLabel>
-                  <Input
-                    {...register(`json.projects.${index}.url`)}
-                    placeholder="Ex. https://github.com/user/project"
-                  />
-                  <FieldError errors={[errors.json?.projects?.[index]?.url]} />
-                </Field>
-              </FieldGroup>
-            </CardContent>
-          </Card>
-        ))}
+        {!!fields.length && (
+          <SortableList items={fields.map((field) => field.id)} onReorder={move} className="gap-6">
+            {fields.map((field, index) => (
+              <SortableItem key={field.id} id={field.id}>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>
+                      <Field className="w-64">
+                        <FieldLabel required>Project Title</FieldLabel>
+                        <Input
+                          {...register(`json.projects.${index}.title`)}
+                          id={resumeFieldId(`json.projects.${index}.title`)}
+                          placeholder="Ex. Software Engineer"
+                        />
+                        <FieldError errors={[errors.json?.projects?.[index]?.title]} />
+                        <ResumeLintFindings fieldName={`json.projects.${index}.title`} />
+                      </Field>
+                    </CardTitle>
+                    <CardAction className="flex items-center gap-1.5">
+                      <SortableDragHandle size="icon-sm" aria-label="Reorder project" />
+                      <Button variant="destructive" size="icon-sm" onClick={() => remove(index)}>
+                        <Icon icon={Cancel01Icon} />
+                      </Button>
+                    </CardAction>
+                  </CardHeader>
+                  <CardContent>
+                    <FieldGroup className="grid sm:grid-cols-2 gap-4">
+                      <Field className="sm:col-span-2">
+                        <div className="flex items-center gap-1.5">
+                          <FieldLabel required>Highlights</FieldLabel>
+                          <HighlightsTipsPopover />
+                        </div>
+                        <Textarea
+                          className="max-h-44"
+                          {...register(`json.projects.${index}.highlights`)}
+                          id={resumeFieldId(`json.projects.${index}.highlights`)}
+                        />
+                        <ResumeLintFindings fieldName={`json.projects.${index}.highlights`} />
+                        <FieldDescription>
+                          Each new line becomes its own bullet point on your resume. Order them from
+                          most impressive and relevant to least.
+                        </FieldDescription>
+                      </Field>
+                      <Field>
+                        <FieldLabel>Technologies</FieldLabel>
+                        <Input
+                          {...register(`json.projects.${index}.technologies`)}
+                          placeholder="Next.js, NestJS, Prisma"
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel>URL</FieldLabel>
+                        <Input
+                          {...register(`json.projects.${index}.url`)}
+                          placeholder="Ex. https://github.com/user/project"
+                        />
+                        <FieldError errors={[errors.json?.projects?.[index]?.url]} />
+                      </Field>
+                    </FieldGroup>
+                  </CardContent>
+                </Card>
+              </SortableItem>
+            ))}
+          </SortableList>
+        )}
         <div className="flex justify-end">
           <Button
             variant="secondary"

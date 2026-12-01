@@ -1,0 +1,116 @@
+---
+import { ArrowUpRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+
+const filters = [
+  { label: "All", count: 5, active: true },
+  { label: "High", count: 1, active: false },
+  { label: "Medium", count: 2, active: false },
+  { label: "Low", count: 2, active: false },
+  { label: "Quick fixes", count: 2, active: false },
+];
+
+const findings = [
+  {
+    section: "Experience - Backend Engineer, Acme",
+    items: [
+      {
+        label: "Banned verb",
+        line: "Line 1",
+        severity: "High",
+        severityClass:
+          "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+        fix: 'Replace filler verb "Utilized" with the concrete action you took',
+      },
+      {
+        label: "No result stated",
+        line: "Line 3",
+        severity: "Medium",
+        severityClass:
+          "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+        fix: "State the outcome, e.g. coverage raised to [metric]%",
+      },
+    ],
+  },
+  {
+    section: "Skills",
+    items: [
+      {
+        label: "Skill missing from Skills",
+        severity: "Low",
+        severityClass: "",
+        fix: "Add Kafka to skills",
+      },
+    ],
+  },
+];
+---
+
+<div
+  class="w-full rounded-lg border bg-background p-4 text-left shadow-xs"
+  aria-label="Preview of the Michikan resume analysis report"
+>
+  <div class="mb-4 flex items-baseline justify-between gap-3">
+    <div class="flex items-baseline gap-1.5">
+      <span class="text-3xl font-semibold tabular-nums text-foreground">78</span
+      >
+      <span class="text-xs text-muted-foreground">/ 100</span>
+    </div>
+    <span class="text-xs text-muted-foreground">8 of 10 free runs left</span>
+  </div>
+
+  <div class="mb-4 flex flex-wrap gap-1.5">
+    {
+      filters.map((filter) => (
+        <span
+          class={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${
+            filter.active
+              ? "border-transparent bg-secondary font-medium text-secondary-foreground"
+              : "bg-background text-foreground"
+          }`}
+        >
+          <span>{filter.label}</span>
+          <span class="text-[11px] text-muted-foreground tabular-nums">
+            {filter.count}
+          </span>
+        </span>
+      ))
+    }
+  </div>
+
+  <div class="space-y-3">
+    {
+      findings.map((group) => (
+        <div class="space-y-2">
+          <p class="text-xs font-semibold text-muted-foreground">
+            {group.section}
+          </p>
+          {group.items.map((item) => (
+            <div class="flex flex-col gap-1 rounded-lg border p-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-medium text-foreground">
+                    {item.label}
+                  </span>
+                  {item.line && (
+                    <span class="text-xs text-muted-foreground">
+                      {item.line}
+                    </span>
+                  )}
+                  <Badge variant="secondary" className={item.severityClass}>
+                    {item.severity}
+                  </Badge>
+                </div>
+                <span class="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                  Edit
+                  <ArrowUpRight className="size-3" />
+                </span>
+              </div>
+              <p class="text-xs text-muted-foreground">{item.fix}</p>
+            </div>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+</div>
