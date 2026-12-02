@@ -28,10 +28,10 @@ import {
 import { useNavigate } from 'react-router';
 import { CreateResumeSchema, ICreateResumeDto, ICreateResumeDtoInput, IResumeJson } from 'shared';
 
+import { HighlightsInput } from '@/components/highlights-input';
 import { ResumeLintFindings } from '@/components/resume-lint-findings';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Field,
   FieldDescription,
@@ -66,9 +66,9 @@ import {
 } from '@/lib/resume-form';
 import {
   type IResumeJumpTarget,
+  resumeBulletFieldId,
   resumeFieldId,
   resumeLintContext,
-  selectTextareaLine,
   useResumeLint,
 } from '@/lib/resume-lint';
 import { api, cn, convertNullsToUndefined, getErrorToastContent } from '@/lib/utils';
@@ -169,12 +169,12 @@ function PersonalInfoTab() {
       <FieldSet>
         <FieldGroup className="sm:grid-cols-2 grid gap-4">
           <Field>
-            <FieldLabel required>Name</FieldLabel>
+            <FieldLabel>Name</FieldLabel>
             <Input {...register('json.personalInfo.name')} type="text" placeholder="John Doe" />
             <FieldError errors={[errors.json?.personalInfo?.name]} />
           </Field>
           <Field>
-            <FieldLabel required>Email</FieldLabel>
+            <FieldLabel>Email</FieldLabel>
             <Input
               {...register('json.personalInfo.email')}
               id={resumeFieldId('json.personalInfo.email')}
@@ -238,16 +238,16 @@ function SkillsTab() {
       <FieldSet id={resumeFieldId('json.skills')}>
         <ResumeLintFindings fieldName="json.skills" />
         {!!fields.length && (
-          <FieldGroup className="hidden sm:flex flex-row gap-4">
-            <div className="w-8 shrink-0" aria-hidden />
-            <Field className="w-50 shrink-0">
-              <FieldLabel required>Category</FieldLabel>
+          <div className="hidden sm:grid sm:grid-cols-[2rem_12.5rem_minmax(0,1fr)_2rem] sm:gap-4">
+            <div aria-hidden />
+            <Field>
+              <FieldLabel>Category</FieldLabel>
             </Field>
-            <Field className="grow">
-              <FieldLabel required>Skills</FieldLabel>
+            <Field>
+              <FieldLabel>Skills</FieldLabel>
             </Field>
-            <div className="w-8 shrink-0" aria-hidden />
-          </FieldGroup>
+            <div aria-hidden />
+          </div>
         )}
         {!!fields.length && (
           <SortableList items={fields.map((field) => field.id)} onReorder={move} className="gap-6">
@@ -257,35 +257,33 @@ function SkillsTab() {
                   size="sm"
                   className="px-(--card-spacing) sm:overflow-visible sm:rounded-none sm:bg-transparent sm:p-0 sm:shadow-none sm:ring-0 group-data-[dragging]/sortable-item:sm:rounded-4xl group-data-[dragging]/sortable-item:sm:bg-card"
                 >
-                  <FieldGroup className="flex-col gap-3 sm:flex-row sm:gap-4">
-                    <div className="flex items-start gap-2 sm:contents">
-                      <Field className="max-w-60 min-w-0 flex-1 sm:w-50 sm:flex-none">
-                        <Input
-                          {...register(`json.skills.${index}.category`)}
-                          placeholder="Category (Ex. Frontend)"
-                        />
-                        <FieldError errors={[errors.json?.skills?.[index]?.category]} />
-                      </Field>
-                      <SortableDragHandle
-                        aria-label="Reorder skill category"
-                        className="h-9 w-8 shrink-0"
+                  <div className="grid grid-cols-[minmax(0,1fr)_2rem_2rem] items-start gap-3 sm:grid-cols-[2rem_12.5rem_minmax(0,1fr)_2rem] sm:gap-4">
+                    <SortableDragHandle
+                      aria-label="Reorder skill category"
+                      className="col-start-2 row-start-1 h-9 w-8 sm:col-start-1"
+                    />
+                    <Field className="col-start-1 row-start-1 max-w-60 sm:col-start-2 sm:max-w-none">
+                      <Input
+                        {...register(`json.skills.${index}.category`)}
+                        placeholder="Category (Ex. Frontend)"
                       />
-                      <Button
-                        className="ml-auto w-8 shrink-0 sm:order-last sm:ml-0"
-                        variant="destructive"
-                        onClick={() => remove(index)}
-                      >
-                        <Icon icon={Cancel01Icon} />
-                      </Button>
-                    </div>
-                    <Field className="grow">
+                      <FieldError errors={[errors.json?.skills?.[index]?.category]} />
+                    </Field>
+                    <Field className="col-span-3 row-start-2 sm:col-span-1 sm:col-start-3 sm:row-start-1">
                       <Input
                         {...register(`json.skills.${index}.skills`)}
                         placeholder="Skills (e.g. React.js, Vite, ...)"
                       />
                       <FieldError errors={[errors.json?.skills?.[index]?.skills]} />
                     </Field>
-                  </FieldGroup>
+                    <Button
+                      className="col-start-3 row-start-1 w-8 sm:col-start-4"
+                      variant="destructive"
+                      onClick={() => remove(index)}
+                    >
+                      <Icon icon={Cancel01Icon} />
+                    </Button>
+                  </div>
                 </Card>
               </SortableItem>
             ))}
@@ -368,7 +366,8 @@ function HighlightsTipsPopover() {
           </PopoverTitle>
           <PopoverDescription className="text-xs leading-relaxed">
             Show what you did, how you did it, and the measurable outcome — ideally placing the
-            metric early in the sentence for maximum impact.
+            metric early in the sentence for maximum impact. You can use the following bullet
+            writing formats.
           </PopoverDescription>
         </PopoverHeader>
         <ul className="flex flex-col gap-2.5 text-xs leading-relaxed text-muted-foreground">
@@ -393,45 +392,49 @@ function HighlightsTipsPopover() {
             </li>
           ))}
         </ul>
-        <p className="border-t pt-2.5 text-xs leading-relaxed text-muted-foreground">
-          Once you&apos;ve drafted your bullets, run them through Quillbot to paraphrase and tighten
-          the wording — great for cutting a bullet down to one clean sentence without losing the
-          substance.
-        </p>
       </PopoverContent>
     </Popover>
   );
 }
 
-function ExperienceCard({
-  fieldId,
-  index,
-  onRemove,
-}: {
-  fieldId: string;
-  index: number;
-  onRemove: () => void;
-}) {
+const parseMonthDate = (value: unknown): Date | undefined => {
+  if (typeof value !== 'string' || !value) {
+    return undefined;
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return undefined;
+  }
+
+  return new Date(parsed.getFullYear(), parsed.getMonth(), 1);
+};
+
+function ExperienceCard({ index, onRemove }: { index: number; onRemove: () => void }) {
   const {
     register,
     control,
+    getValues,
     setValue,
-    trigger,
     formState: { errors },
   } = useFormContext();
-  const isCurrentRole = Boolean(
-    useWatch({
-      control,
-      name: `json.experience.${index}.isCurrentRole`,
-    }),
-  );
+  const startDate = useWatch({
+    control,
+    name: `json.experience.${index}.startDate`,
+  });
+  const endDate = useWatch({
+    control,
+    name: `json.experience.${index}.endDate`,
+  });
+  const endDateStartMonth = parseMonthDate(startDate);
+  const hasEndDate = Boolean(parseMonthDate(endDate));
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>
           <Field className="w-64">
-            <FieldLabel required>Company</FieldLabel>
+            <FieldLabel>Company</FieldLabel>
             <Input
               {...register(`json.experience.${index}.company`)}
               id={resumeFieldId(`json.experience.${index}.company`)}
@@ -451,7 +454,7 @@ function ExperienceCard({
         <FieldGroup>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field>
-              <FieldLabel required>Job Title</FieldLabel>
+              <FieldLabel>Job Title</FieldLabel>
               <Input
                 {...register(`json.experience.${index}.title`)}
                 placeholder="Ex. Software Engineer"
@@ -469,81 +472,83 @@ function ExperienceCard({
           </div>
           <Field className="col-span-2">
             <div className="flex items-center gap-1.5">
-              <FieldLabel required>Highlights</FieldLabel>
+              <FieldLabel>Highlights</FieldLabel>
               <HighlightsTipsPopover />
             </div>
-            <Textarea
-              className="max-h-80"
-              {...register(`json.experience.${index}.highlights`)}
-              id={resumeFieldId(`json.experience.${index}.highlights`)}
+            <Controller
+              name={`json.experience.${index}.highlights`}
+              control={control}
+              render={({ field, fieldState }) => (
+                <>
+                  <HighlightsInput
+                    fieldName={`json.experience.${index}.highlights`}
+                    value={typeof field.value === 'string' ? field.value : ''}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    invalid={fieldState.invalid}
+                    maxHeightClassName="max-h-80"
+                  />
+                  <FieldError errors={[fieldState.error]} />
+                </>
+              )}
             />
-            <ResumeLintFindings fieldName={`json.experience.${index}.highlights`} />
-            <FieldDescription>
-              Each new line becomes its own bullet point on your resume — so give every
-              accomplishment its own line. Skip filler; one sharp, quantified line beats three vague
-              ones.
-            </FieldDescription>
           </Field>
-          <div className="flex flex-wrap items-start gap-4">
-            <Field className="w-44">
-              <FieldLabel required>Start Date</FieldLabel>
-              <Controller
-                name={`json.experience.${index}.startDate`}
-                control={control}
-                render={({ field }) => (
-                  <MonthPicker
-                    {...field}
-                    value={typeof field.value === 'string' ? field.value : undefined}
-                  />
-                )}
-              />
-              <FieldError errors={[errors.json?.experience?.[index]?.startDate]} />
-            </Field>
-            <Field className="w-44">
-              <FieldLabel required={!isCurrentRole}>End Date</FieldLabel>
-              <Controller
-                name={`json.experience.${index}.endDate`}
-                control={control}
-                render={({ field }) => (
-                  <MonthPicker
-                    {...field}
-                    disabled={isCurrentRole}
-                    value={typeof field.value === 'string' ? field.value : undefined}
-                  />
-                )}
-              />
-              <FieldError errors={[errors.json?.experience?.[index]?.endDate]} />
-            </Field>
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-start gap-4">
+              <Field className="w-44">
+                <FieldLabel>Start Date</FieldLabel>
+                <Controller
+                  name={`json.experience.${index}.startDate`}
+                  control={control}
+                  render={({ field }) => (
+                    <MonthPicker
+                      {...field}
+                      value={typeof field.value === 'string' ? field.value : undefined}
+                      onChange={(nextStartDate) => {
+                        field.onChange(nextStartDate);
+                        const nextStart = parseMonthDate(nextStartDate);
+                        const currentEnd = parseMonthDate(
+                          getValues(`json.experience.${index}.endDate`),
+                        );
+                        if (nextStart && currentEnd && currentEnd.getTime() < nextStart.getTime()) {
+                          setValue(`json.experience.${index}.endDate`, '', {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                        }
+                      }}
+                    />
+                  )}
+                />
+                <FieldError errors={[errors.json?.experience?.[index]?.startDate]} />
+              </Field>
+              <Field className="w-44">
+                <FieldLabel>End Date</FieldLabel>
+                <Controller
+                  name={`json.experience.${index}.endDate`}
+                  control={control}
+                  render={({ field }) => (
+                    <MonthPicker
+                      {...field}
+                      clearable
+                      disabled={!endDateStartMonth}
+                      placeholder={endDateStartMonth ? 'Present' : 'Select month'}
+                      startMonth={endDateStartMonth}
+                      value={typeof field.value === 'string' ? field.value : undefined}
+                    />
+                  )}
+                />
+                <FieldError errors={[errors.json?.experience?.[index]?.endDate]} />
+              </Field>
+            </div>
+            {!endDateStartMonth ? (
+              <FieldDescription>Select a start date first to set an end date.</FieldDescription>
+            ) : !hasEndDate ? (
+              <FieldDescription>
+                Currently working here — select an end date if you&apos;ve moved on.
+              </FieldDescription>
+            ) : null}
           </div>
-          <Controller
-            name={`json.experience.${index}.isCurrentRole`}
-            control={control}
-            render={({ field }) => {
-              const checkboxId = `experience-${fieldId}-current-role`;
-              return (
-                <Field orientation="horizontal" className="w-fit">
-                  <Checkbox
-                    id={checkboxId}
-                    checked={Boolean(field.value)}
-                    onCheckedChange={(checked) => {
-                      field.onChange(checked);
-                      if (checked) {
-                        setValue(`json.experience.${index}.endDate`, undefined, {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        });
-                      } else {
-                        void trigger(`json.experience.${index}.endDate`);
-                      }
-                    }}
-                  />
-                  <FieldLabel htmlFor={checkboxId} className="font-normal cursor-pointer">
-                    Currently working here
-                  </FieldLabel>
-                </Field>
-              );
-            }}
-          />
         </FieldGroup>
       </CardContent>
     </Card>
@@ -559,12 +564,7 @@ function ExperienceTab() {
     <FieldGroup>
       <FieldSet>
         {fields.map((field, index) => (
-          <ExperienceCard
-            key={field.id}
-            fieldId={field.id}
-            index={index}
-            onRemove={() => remove(index)}
-          />
+          <ExperienceCard key={field.id} index={index} onRemove={() => remove(index)} />
         ))}
         <div className="flex justify-end">
           <Button
@@ -574,7 +574,6 @@ function ExperienceTab() {
                 title: '',
                 company: '',
                 highlights: '',
-                isCurrentRole: false,
                 startDate: '',
                 endDate: '',
                 location: '',
@@ -608,7 +607,7 @@ function EducationTab() {
             <CardHeader>
               <CardTitle>
                 <Field className="w-44">
-                  <FieldLabel required>Graduation Date</FieldLabel>
+                  <FieldLabel>Graduation Date</FieldLabel>
                   <Controller
                     name={`json.education.${index}.graduationDate`}
                     control={control}
@@ -638,7 +637,7 @@ function EducationTab() {
               <FieldGroup>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <Field>
-                    <FieldLabel required>Degree</FieldLabel>
+                    <FieldLabel>Degree</FieldLabel>
                     <Input
                       {...register(`json.education.${index}.degree`)}
                       placeholder="Ex. Bachelor of Science"
@@ -647,7 +646,7 @@ function EducationTab() {
                     <FieldError errors={[errors.json?.education?.[index]?.degree]} />
                   </Field>
                   <Field>
-                    <FieldLabel required>Field of Study</FieldLabel>
+                    <FieldLabel>Field of Study</FieldLabel>
                     <Input
                       {...register(`json.education.${index}.field`)}
                       placeholder="Ex. Computer Science"
@@ -657,7 +656,7 @@ function EducationTab() {
                 </div>
                 <div className="grid gird-cols-3 gap-4">
                   <Field className="col-span-2">
-                    <FieldLabel required>Institution</FieldLabel>
+                    <FieldLabel>Institution</FieldLabel>
                     <Input
                       {...register(`json.education.${index}.institution`)}
                       id={resumeFieldId(`json.education.${index}.institution`)}
@@ -707,6 +706,7 @@ function EducationTab() {
 function ProjectsTab() {
   const {
     register,
+    control,
     formState: { errors },
   } = useFormContext();
   const { fields, append, remove, move } = useFieldArray<ICreateResumeDtoInput, 'json.projects'>({
@@ -724,7 +724,7 @@ function ProjectsTab() {
                   <CardHeader>
                     <CardTitle>
                       <Field className="w-64">
-                        <FieldLabel required>Project Title</FieldLabel>
+                        <FieldLabel>Project Title</FieldLabel>
                         <Input
                           {...register(`json.projects.${index}.title`)}
                           id={resumeFieldId(`json.projects.${index}.title`)}
@@ -742,39 +742,53 @@ function ProjectsTab() {
                     </CardAction>
                   </CardHeader>
                   <CardContent>
-                    <FieldGroup className="grid sm:grid-cols-2 gap-4">
+                    <FieldGroup>
                       <Field className="sm:col-span-2">
                         <div className="flex items-center gap-1.5">
-                          <FieldLabel required>Highlights</FieldLabel>
+                          <FieldLabel>Highlights</FieldLabel>
                           <HighlightsTipsPopover />
                         </div>
-                        <Textarea
-                          className="max-h-44"
-                          {...register(`json.projects.${index}.highlights`)}
-                          id={resumeFieldId(`json.projects.${index}.highlights`)}
+                        <Controller
+                          name={`json.projects.${index}.highlights`}
+                          control={control}
+                          render={({ field: highlightField, fieldState }) => (
+                            <>
+                              <HighlightsInput
+                                fieldName={`json.projects.${index}.highlights`}
+                                value={
+                                  typeof highlightField.value === 'string'
+                                    ? highlightField.value
+                                    : ''
+                                }
+                                onChange={highlightField.onChange}
+                                onBlur={highlightField.onBlur}
+                                invalid={fieldState.invalid}
+                                maxHeightClassName="max-h-56"
+                                placeholder="Built a real-time collaborative canvas with WebSockets handling 500+ concurrent users."
+                              />
+                              <FieldError errors={[fieldState.error]} />
+                            </>
+                          )}
                         />
-                        <ResumeLintFindings fieldName={`json.projects.${index}.highlights`} />
-                        <FieldDescription>
-                          Each new line becomes its own bullet point on your resume. Order them from
-                          most impressive and relevant to least.
-                        </FieldDescription>
                       </Field>
-                      <Field>
-                        <FieldLabel required>Technologies</FieldLabel>
-                        <Input
-                          {...register(`json.projects.${index}.technologies`)}
-                          placeholder="Next.js, NestJS, Prisma"
-                        />
-                        <FieldError errors={[errors.json?.projects?.[index]?.technologies]} />
-                      </Field>
-                      <Field>
-                        <FieldLabel>URL</FieldLabel>
-                        <Input
-                          {...register(`json.projects.${index}.url`)}
-                          placeholder="Ex. https://github.com/user/project"
-                        />
-                        <FieldError errors={[errors.json?.projects?.[index]?.url]} />
-                      </Field>
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <Field>
+                          <FieldLabel>Technologies</FieldLabel>
+                          <Input
+                            {...register(`json.projects.${index}.technologies`)}
+                            placeholder="Next.js, NestJS, Prisma"
+                          />
+                          <FieldError errors={[errors.json?.projects?.[index]?.technologies]} />
+                        </Field>
+                        <Field>
+                          <FieldLabel>URL</FieldLabel>
+                          <Input
+                            {...register(`json.projects.${index}.url`)}
+                            placeholder="Ex. https://github.com/user/project"
+                          />
+                          <FieldError errors={[errors.json?.projects?.[index]?.url]} />
+                        </Field>
+                      </div>
                     </FieldGroup>
                   </CardContent>
                 </Card>
@@ -927,7 +941,11 @@ export function ResumeForm({
     let attempts = 0;
 
     const moveToField = () => {
-      const element = document.getElementById(jumpTo.anchorId);
+      const bulletTargetId =
+        jumpTo.line !== undefined ? resumeBulletFieldId(jumpTo.anchorId, jumpTo.line) : undefined;
+      const element =
+        (bulletTargetId ? document.getElementById(bulletTargetId) : null) ??
+        document.getElementById(jumpTo.anchorId);
 
       if (!element) {
         if (attempts++ < 10) {
@@ -937,11 +955,17 @@ export function ResumeForm({
       }
 
       element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      element.focus({ preventScroll: true });
 
-      if (jumpTo.line !== undefined && element instanceof HTMLTextAreaElement) {
-        selectTextareaLine(element, jumpTo.line);
+      if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+        element.focus({ preventScroll: true });
+        if (bulletTargetId && element.id === bulletTargetId) {
+          element.select();
+        }
+        return;
       }
+
+      const focusable = element.querySelector<HTMLElement>('textarea, input');
+      (focusable ?? element).focus({ preventScroll: true });
     };
 
     frame = requestAnimationFrame(moveToField);

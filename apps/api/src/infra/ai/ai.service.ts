@@ -36,7 +36,7 @@ export interface IGenerateJsonArgs<T> {
   reasoning?: IOpenRouterReasoning;
   plugins?: IOpenRouterPlugin[];
   timeoutMs?: number;
-  temperature?: number;
+  temperature?: number | null;
   maxTokens?: number;
 }
 
@@ -61,7 +61,7 @@ export class AiService {
         type: 'json_schema',
         json_schema: { name: args.schemaName, strict: true, schema: args.jsonSchema },
       },
-      temperature: args.temperature ?? 0,
+      ...(args.temperature !== null && { temperature: args.temperature ?? 0 }),
       max_tokens: args.maxTokens ?? 1000,
       provider: {
         order: ['openai'],

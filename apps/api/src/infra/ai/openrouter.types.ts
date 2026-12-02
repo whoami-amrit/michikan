@@ -25,7 +25,7 @@ export interface IOpenRouterRequest {
     type: 'json_schema';
     json_schema: { name: string; strict: true; schema: object };
   };
-  temperature: number;
+  temperature?: number;
   max_tokens: number;
   provider: {
     order: string[];

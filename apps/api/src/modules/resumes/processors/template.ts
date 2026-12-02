@@ -45,8 +45,7 @@ const compareTimestampsDesc = (a: number, b: number): number => {
   return b > a ? 1 : -1;
 };
 
-const isCurrentExperience = (entry: ExperienceEntry): boolean =>
-  entry.isCurrentRole === true || !entry.endDate?.trim();
+const isCurrentExperience = (entry: ExperienceEntry): boolean => !entry.endDate?.trim();
 
 const compareExperienceDesc = (a: ExperienceEntry, b: ExperienceEntry): number => {
   const aCurrent = isCurrentExperience(a);

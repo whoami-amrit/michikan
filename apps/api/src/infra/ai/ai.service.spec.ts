@@ -266,11 +266,13 @@ describe('AiService', () => {
       zodSchema: TestOutputSchema,
       apiKey: 'custom-ocr-key',
       model: 'openai/gpt-6-luna',
+      temperature: null,
     });
 
     const [, init] = fetchSpy.mock.calls[0];
     const parsedBody = JSON.parse(init?.body as string) as IOpenRouterRequest;
     expect(parsedBody.messages[1]).toEqual({ role: 'user', content: userParts });
+    expect('temperature' in parsedBody).toBe(false);
     expect(result.data).toEqual({ summary: 'Extracted Image', score: 88 });
   });
 

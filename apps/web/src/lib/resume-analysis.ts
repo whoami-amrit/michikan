@@ -146,7 +146,7 @@ export function groupFindings(
     .sort((a, b) => compareRank(a.rank, b.rank) || a.position - b.position);
 
   for (const { finding } of ordered) {
-    const resolved = resolveFinding(finding, snapshot.idMap, json);
+    const resolved = resolveFinding(finding, snapshot.idMap);
     if (!resolved) {
       continue;
     }

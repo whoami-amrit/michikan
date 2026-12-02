@@ -53,7 +53,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof QuotaExceededError) {
       return {
         status: HttpStatus.PAYMENT_REQUIRED,
-        title: 'Analysis limit reached',
+        title: 'AI feature use limit reached',
       };
     }
 

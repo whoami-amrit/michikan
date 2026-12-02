@@ -18,7 +18,7 @@ export function ResumeLintFindings({ fieldName }: { fieldName: string }) {
         >
           <Icon icon={TriangleAlertIcon} className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            {line !== undefined && <span className="font-medium">Line {line}: </span>}
+            {line !== undefined && <span className="font-medium">Bullet {line}: </span>}
             <span className="font-medium">{label}.</span> {finding.fix}
           </span>
         </li>

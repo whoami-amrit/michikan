@@ -10,6 +10,7 @@ import { StorageModule } from '@/infra/storage/storage.module';
 import { AppConfigModule } from './config/config.module';
 import { OtpEmailProcessor } from './modules/auth/processors/otp-email.processor';
 import { AnalyzerModule } from './modules/resumes/analysis/analyzer.module';
+import { ExtractionModule } from './modules/resumes/extraction/extraction.module';
 import { RenderResumeProcessor } from './modules/resumes/processors/render-resume.processor';
 
 @Module({
@@ -22,6 +23,7 @@ import { RenderResumeProcessor } from './modules/resumes/processors/render-resum
     EmailModule,
     AiModule,
     AnalyzerModule,
+    ExtractionModule,
   ],
   providers: [RenderResumeProcessor, OtpEmailProcessor],
 })

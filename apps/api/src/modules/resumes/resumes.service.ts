@@ -107,6 +107,10 @@ export class ResumeService {
     return this.prisma.resume.findUniqueOrThrow({ where: { id: resumeId } });
   }
 
+  async triggerAutoAnalyse(userId: number, resume: Resume): Promise<void> {
+    await this.autoAnalyse(userId, resume);
+  }
+
   private async autoAnalyse(userId: number, resume: Resume): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

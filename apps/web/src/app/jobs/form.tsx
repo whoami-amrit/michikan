@@ -299,7 +299,7 @@ export function JobForm({ type, data, id, mutate }: JobFormProps) {
               <FieldGroup>
                 <div className="grid-cols-2 grid gap-4">
                   <Field>
-                    <FieldLabel required>Role</FieldLabel>
+                    <FieldLabel>Role</FieldLabel>
                     <Input
                       {...methods.register('role', { disabled: type === 'edit' })}
                       placeholder="Ex. Software Engineer"
@@ -307,7 +307,7 @@ export function JobForm({ type, data, id, mutate }: JobFormProps) {
                     <FieldError errors={[errors.role]} />
                   </Field>
                   <Field>
-                    <FieldLabel required>Company</FieldLabel>
+                    <FieldLabel>Company</FieldLabel>
                     <Input
                       {...methods.register('company', { disabled: type === 'edit' })}
                       placeholder="Ex. Facebook"
@@ -316,7 +316,7 @@ export function JobForm({ type, data, id, mutate }: JobFormProps) {
                   </Field>
                 </div>
                 <Field>
-                  <FieldLabel required>Job Description</FieldLabel>
+                  <FieldLabel>Job Description</FieldLabel>
                   <Textarea
                     {...methods.register('jobDescription', { disabled: type === 'edit' })}
                     placeholder="Ex. We are looking for a software engineer..."
@@ -326,7 +326,7 @@ export function JobForm({ type, data, id, mutate }: JobFormProps) {
                 </Field>
                 <div className="grid grid-cols-2 gap-4">
                   <Field>
-                    <FieldLabel required>Status</FieldLabel>
+                    <FieldLabel>Status</FieldLabel>
                     <Controller
                       name="status"
                       render={({ field }) => (
@@ -355,7 +355,7 @@ export function JobForm({ type, data, id, mutate }: JobFormProps) {
                     <FieldError errors={[errors.status]} />
                   </Field>
                   <Field>
-                    <FieldLabel required>Source</FieldLabel>
+                    <FieldLabel>Source</FieldLabel>
                     <Input
                       {...methods.register('source', { disabled: type === 'edit' })}
                       placeholder="Ex. Linkedin, Naukri, etc"

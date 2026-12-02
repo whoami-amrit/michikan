@@ -57,7 +57,7 @@ function FindingBody({ resolved, severity, fix }: IFindingProps) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{resolved.label}</span>
           {resolved.line !== undefined && (
-            <span className="text-sm text-muted-foreground">Line {resolved.line}</span>
+            <span className="text-sm text-muted-foreground">Bullet {resolved.line}</span>
           )}
           <Badge variant="secondary" className={severityBadge.className}>
             {severityBadge.label}

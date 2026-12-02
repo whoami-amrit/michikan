@@ -69,18 +69,14 @@ export const mergeDraftWithBlankDefaults = (
         }))
       : [],
     experience: Array.isArray(json?.experience)
-      ? json.experience.map((item) => {
-          const isCurrentRole = Boolean(item?.isCurrentRole);
-          return {
-            title: toStringValue(item?.title),
-            company: toStringValue(item?.company),
-            location: toStringValue(item?.location),
-            startDate: toStringValue(item?.startDate),
-            endDate: isCurrentRole ? undefined : toStringValue(item?.endDate),
-            isCurrentRole,
-            highlights: toStringValue(item?.highlights),
-          };
-        })
+      ? json.experience.map((item) => ({
+          title: toStringValue(item?.title),
+          company: toStringValue(item?.company),
+          location: toStringValue(item?.location),
+          startDate: toStringValue(item?.startDate),
+          endDate: toStringValue(item?.endDate),
+          highlights: toStringValue(item?.highlights),
+        }))
       : [],
     projects: Array.isArray(json?.projects)
       ? json.projects.map((item) => ({
@@ -121,14 +117,13 @@ export const normalizeFormJsonToDraftJson = (
     : [],
   experience: Array.isArray(json?.experience)
     ? json.experience.map((item) => {
-        const isCurrentRole = Boolean(item?.isCurrentRole);
+        const endDate = toOptionalString(item?.endDate)?.trim();
         return {
           title: toOptionalString(item?.title),
           company: toOptionalString(item?.company),
           location: toOptionalString(item?.location),
           startDate: toOptionalString(item?.startDate),
-          endDate: isCurrentRole ? undefined : toOptionalString(item?.endDate),
-          isCurrentRole,
+          endDate: endDate && endDate.length > 0 ? endDate : undefined,
           highlights: toOptionalString(item?.highlights),
         };
       })

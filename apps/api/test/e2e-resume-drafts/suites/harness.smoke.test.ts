@@ -407,7 +407,7 @@ describe('E2E-M1 Config, Fixtures & Dual-Mode Harness Smoke Suite', () => {
         filename: 'valid.pdf',
         contentType: 'application/pdf',
       });
-      expectProblemDetails(quotaExhaustedRes, 402, /Analysis limit reached/);
+      expectProblemDetails(quotaExhaustedRes, 402, /AI feature use limit reached/);
     });
 
     it('enforces cross-user isolation and 30-day TTL expiration', async () => {

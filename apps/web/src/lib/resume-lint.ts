@@ -29,12 +29,14 @@ export interface IResolvedFinding {
 
 export const resumeFieldId = (fieldName: string) => `resume-field-${fieldName.replace(/\./g, '-')}`;
 
+export const resumeBulletFieldId = (anchorId: string, bulletNumber: number) =>
+  `${anchorId}-bullet-${bulletNumber}`;
+
 const HIGHLIGHTS_PATH_REGEX = /^(experience|projects)\[(\d+)\]\.highlights$/;
 
 export function resolveFinding(
   finding: IFinding,
   idMap: Readonly<Record<SectionIdType, JsonPathType>>,
-  json: ICreateResumeDtoInput['json'] | undefined,
 ): IResolvedFinding | undefined {
   const path = idMap[finding.section_id];
   if (!path) {
@@ -62,29 +64,14 @@ export function resolveFinding(
     tab: base.split(/[[.]/)[0] as ResumeTabType,
   };
 
-  const highlights = HIGHLIGHTS_PATH_REGEX.exec(base);
-  if (highlights && lineIndex !== undefined) {
-    const [, section, index] = highlights;
-    const text = json?.[section as 'experience' | 'projects']?.[Number(index)]?.highlights;
-    resolved.line = textareaLine(text, Number(lineIndex));
+  if (HIGHLIGHTS_PATH_REGEX.test(base) && lineIndex !== undefined) {
+    const bulletIndex = Number(lineIndex);
+    if (!Number.isNaN(bulletIndex)) {
+      resolved.line = bulletIndex + 1;
+    }
   }
 
   return resolved;
-}
-
-function textareaLine(text: string | undefined, keptIndex: number): number {
-  let kept = -1;
-  const lines = (text ?? '').split(/\r?\n/);
-
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i]?.trim()) {
-      kept++;
-    }
-    if (kept === keptIndex) {
-      return i + 1;
-    }
-  }
-  return keptIndex + 1;
 }
 
 export type ResumeLintFindingsType = ReadonlyMap<string, readonly IResolvedFinding[]>;
@@ -106,7 +93,7 @@ export function useResumeLint(
     const findingsByAnchorIdMap = new Map<string, IResolvedFinding[]>();
 
     for (const finding of lintResume(debounced)) {
-      const resolved = resolveFinding(finding, idMap, debounced);
+      const resolved = resolveFinding(finding, idMap);
       if (!resolved) {
         continue;
       }
@@ -132,17 +119,4 @@ export interface IResumeJumpTarget {
   tab: ResumeTabType;
   anchorId: string;
   line?: number;
-}
-
-export function selectTextareaLine(textarea: HTMLTextAreaElement, line: number): void {
-  const lines = textarea.value.split('\n');
-  const text = lines[line - 1];
-  if (text === undefined) {
-    return;
-  }
-
-  const start = lines
-    .slice(0, line - 1)
-    .reduce((offset, current) => offset + current.length + 1, 0);
-  textarea.setSelectionRange(start, start + text.replace(/\r$/, '').length);
 }

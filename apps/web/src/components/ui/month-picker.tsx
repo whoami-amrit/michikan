@@ -1,4 +1,4 @@
-import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import * as React from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,10 @@ interface MonthPickerProps {
   onBlur?: () => void;
   ref?: React.Ref<HTMLButtonElement>;
   disabled?: boolean;
+  /** Placeholder text shown when no month is selected. Defaults to 'Select month'. */
+  placeholder?: string;
+  /** Whether a clear button is shown when a month is selected. */
+  clearable?: boolean;
   /** Earliest selectable month. Defaults to 100 years ago. */
   startMonth?: Date;
   /** Latest selectable month. Defaults to the current month. */
@@ -56,6 +60,8 @@ function MonthPicker({
   onBlur,
   ref,
   disabled,
+  placeholder = 'Select month',
+  clearable = false,
   startMonth,
   endMonth,
 }: MonthPickerProps) {
@@ -69,21 +75,26 @@ function MonthPicker({
   const maxMonth = dateToYearMonth(endMonth ?? now);
 
   const years = Array.from(
-    { length: maxMonth.year - minMonth.year + 1 },
+    { length: Math.max(0, maxMonth.year - minMonth.year + 1) },
     (_, i) => minMonth.year + i,
   );
 
-  const isMonthDisabled = (year: number, month: number) => {
+  const isMonthInRange = (year: number, month: number) => {
     const index = monthsSinceYear0({ year, month });
-    return index < monthsSinceYear0(minMonth) || index > monthsSinceYear0(maxMonth);
+    return index >= monthsSinceYear0(minMonth) && index <= monthsSinceYear0(maxMonth);
   };
 
   const handleOpenChange = (shouldOpen: boolean) => {
     setOpen(shouldOpen);
 
     if (shouldOpen) {
-      setView('year');
-      setPendingYear(undefined);
+      if (years.length === 1) {
+        setView('month');
+        setPendingYear(years[0]);
+      } else {
+        setView('year');
+        setPendingYear(undefined);
+      }
     } else {
       onBlur?.();
     }
@@ -93,8 +104,8 @@ function MonthPicker({
   // Using scrollTop avoids Element.scrollIntoView(), which also scrolls the page to the
   // unpositioned portal at (0, 0) on mount.
   const initialYearRef = React.useRef<HTMLButtonElement | null>(null);
-  const initialYear =
-    selected?.year ?? Math.min(Math.max(now.getFullYear(), minMonth.year), maxMonth.year);
+  const rawInitialYear = selected?.year ?? now.getFullYear();
+  const initialYear = Math.min(Math.max(rawInitialYear, minMonth.year), maxMonth.year);
   const scrollIntoViewRef = React.useCallback((node: HTMLButtonElement | null) => {
     initialYearRef.current = node;
     const container = node?.parentElement;
@@ -105,30 +116,57 @@ function MonthPicker({
     container.scrollTop = node.offsetTop - (container.clientHeight - node.offsetHeight) / 2;
   }, []);
 
+  const showClear = Boolean(clearable && selected && !disabled);
+
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger
-        render={
+      <div className="relative flex w-full items-center">
+        <PopoverTrigger
+          render={
+            <Button
+              ref={ref}
+              variant="secondary"
+              className={cn(
+                'w-full justify-start font-normal',
+                !selected && 'text-muted-foreground',
+                showClear && 'pr-9',
+              )}
+              disabled={disabled}
+            >
+              {selected ? `${MONTHS[selected.month]} ${selected.year}` : placeholder}
+            </Button>
+          }
+        />
+        {showClear && (
           <Button
-            ref={ref}
-            variant="secondary"
-            className="justify-start font-normal"
-            disabled={disabled}
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Clear date"
+            className="absolute right-1.5 text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              onChange?.('');
+              setOpen(false);
+            }}
           >
-            {selected ? `${MONTHS[selected.month]} ${selected.year}` : 'Select month'}
+            <Icon icon={Cancel01Icon} />
           </Button>
-        }
-      />
+        )}
+      </div>
       <PopoverContent
         className="w-64 gap-2 p-3"
         align="start"
         initialFocus={() => {
-          initialYearRef.current?.focus({ preventScroll: true });
-          return false;
+          if (initialYearRef.current) {
+            initialYearRef.current.focus({ preventScroll: true });
+            return false;
+          }
+
+          return true;
         }}
       >
         <div className="flex h-8 items-center gap-1">
-          {view === 'month' && (
+          {view === 'month' && years.length > 1 && (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -159,23 +197,26 @@ function MonthPicker({
                   {year}
                 </Button>
               ))
-            : MONTHS.map((label, month) => {
+            : MONTHS.flatMap((label, month) => {
                 const year = pendingYear!;
+                if (!isMonthInRange(year, month)) {
+                  return [];
+                }
+
                 const isSelected = selected?.year === year && selected.month === month;
 
-                return (
+                return [
                   <Button
                     key={label}
                     variant={isSelected ? 'default' : 'ghost'}
-                    disabled={isMonthDisabled(year, month)}
                     onClick={() => {
                       onChange?.(formatValue({ year, month }));
                       handleOpenChange(false);
                     }}
                   >
                     {label}
-                  </Button>
-                );
+                  </Button>,
+                ];
               })}
         </div>
       </PopoverContent>

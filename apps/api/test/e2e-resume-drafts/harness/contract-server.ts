@@ -1413,7 +1413,7 @@ export async function startContractServer(
       const plan = getPlan(session.userId);
       const used = countQuotaUsed(session.userId, now);
       if (used >= quotaLimitFor(plan)) {
-        return buildProblemResponse(402, 'Analysis limit reached', rawUrl, now);
+        return buildProblemResponse(402, 'AI feature use limit reached', rawUrl, now);
       }
 
       const aiRun: IContractAiRunRecord = {

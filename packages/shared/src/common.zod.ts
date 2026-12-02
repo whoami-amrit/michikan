@@ -85,27 +85,22 @@ const ExperienceEntrySchema = z
         .refine((date) => !isNaN(Date.parse(date)), 'Invalid end date')
         .optional(),
     ),
-    isCurrentRole: z.boolean().default(false),
     highlights: z
       .string()
       .min(1, "Highlights can't be empty")
       .max(2000, 'Highlights must be less than 2000 characters'),
   })
   .superRefine((data, ctx) => {
-    if (data.isCurrentRole && data.endDate) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['endDate'],
-        message: 'End date must be empty if this is the current role',
-      });
-    }
-
-    if (!data.isCurrentRole && !data.endDate) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['endDate'],
-        message: 'End date is required if this is not the current role',
-      });
+    if (data.endDate) {
+      const start = Date.parse(data.startDate);
+      const end = Date.parse(data.endDate);
+      if (!Number.isNaN(start) && !Number.isNaN(end) && end < start) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['endDate'],
+          message: 'End date cannot be earlier than start date',
+        });
+      }
     }
   });
 
