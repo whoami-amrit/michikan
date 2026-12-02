@@ -1,4 +1,8 @@
-import { RENDER_QUEUE_NAME } from '@common/constants';
+import {
+  COMMON_BULL_QUEUE_OPTIONS,
+  RENDER_QUEUE_NAME,
+  RESUME_EXTRACT_QUEUE_NAME,
+} from '@common/constants';
 import valkeyConfig from '@config/valkey.config';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
@@ -21,6 +25,11 @@ import { BullMqService } from './bullmq.service';
 
     BullModule.registerQueue({
       name: RENDER_QUEUE_NAME,
+    }),
+
+    BullModule.registerQueue({
+      name: RESUME_EXTRACT_QUEUE_NAME,
+      ...COMMON_BULL_QUEUE_OPTIONS,
     }),
   ],
   providers: [BullMqService],

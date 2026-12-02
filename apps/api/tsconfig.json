@@ -6,7 +6,7 @@
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "removeComments": true,
-    "types": ["jest", "node", "./src/common/types/express.d.ts"],
+    "types": ["jest", "node", "multer", "./src/common/types/express.d.ts"],
     "paths": {
       "@config/*": ["src/config/*"],
       "@common/types/*": ["src/common/types/*"],

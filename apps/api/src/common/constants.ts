@@ -15,6 +15,10 @@ export const RESUME_ANALYZER_JOB_NAME = 'resume-analyzer' as const;
 export const EMAIL_QUEUE_NAME = 'email';
 export const OTP_EMAIL_JOB_NAME = 'otp-email';
 
+export const RESUME_EXTRACT_QUEUE_NAME = 'resume-extract';
+export const EXTRACT_RESUME_JOB_NAME = 'extract-resume' as const;
+export const CLEANUP_EXPIRED_DRAFTS_JOB_NAME = 'cleanup-expired-drafts' as const;
+
 export const COMMON_BULL_QUEUE_OPTIONS: Omit<RegisterQueueOptions, 'name'> = {
   defaultJobOptions: {
     removeOnComplete: { count: 100, age: 24 * 3600 },

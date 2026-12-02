@@ -5,8 +5,11 @@ import { z } from 'zod';
 import { AiFatalError, AiRetryableError } from './ai.errors';
 import type {
   IOpenRouterErrorBody,
+  IOpenRouterPlugin,
+  IOpenRouterReasoning,
   IOpenRouterRequest,
   IOpenRouterResponse,
+  OpenRouterContentPart,
 } from './openrouter.types';
 
 export const AI_MODEL = 'openai/gpt-4o-mini';
@@ -24,10 +27,15 @@ export interface IAiUsage {
 
 export interface IGenerateJsonArgs<T> {
   system: string;
-  user: string;
+  user: string | OpenRouterContentPart[];
   schemaName: string;
   jsonSchema: object;
   zodSchema: z.ZodType<T>;
+  apiKey?: string;
+  model?: string;
+  reasoning?: IOpenRouterReasoning;
+  plugins?: IOpenRouterPlugin[];
+  timeoutMs?: number;
   temperature?: number;
   maxTokens?: number;
 }
@@ -36,11 +44,15 @@ export interface IGenerateJsonArgs<T> {
 export class AiService {
   private readonly logger = new Logger(AiService.name);
 
-  constructor(@Inject(aiConfig.KEY) private readonly config: IAIConfig) {}
+  constructor(
+    @Inject(aiConfig.KEY)
+    private readonly config: Pick<IAIConfig, 'openRouterApiKey'> &
+      Partial<Pick<IAIConfig, 'openRouterOcrApiKey'>>,
+  ) {}
 
   async generateJson<T>(args: IGenerateJsonArgs<T>): Promise<{ data: T; usage: IAiUsage }> {
     const body: IOpenRouterRequest = {
-      model: AI_MODEL,
+      model: args.model ?? AI_MODEL,
       messages: [
         { role: 'system', content: args.system },
         { role: 'user', content: args.user },
@@ -57,6 +69,8 @@ export class AiService {
         require_parameters: true,
         data_collection: 'deny',
       },
+      ...(args.reasoning !== undefined && { reasoning: args.reasoning }),
+      ...(args.plugins !== undefined && { plugins: args.plugins }),
     };
 
     const startedAt = Date.now();
@@ -66,12 +80,12 @@ export class AiService {
       response = await fetch(OPENROUTER_URL, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${this.config.openRouterApiKey}`,
+          Authorization: `Bearer ${args.apiKey ?? this.config.openRouterApiKey}`,
           'Content-Type': 'application/json',
           'X-OpenRouter-Title': 'Michikan',
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+        signal: AbortSignal.timeout(args.timeoutMs ?? AI_TIMEOUT_MS),
       });
     } catch (error) {
       const message = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error';

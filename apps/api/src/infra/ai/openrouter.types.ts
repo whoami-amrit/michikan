@@ -1,7 +1,22 @@
-export interface IOpenRouterMessage {
-  role: 'system' | 'user';
-  content: string;
+export type OpenRouterContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'file'; file: { filename: string; file_data: string } }
+  | { type: 'image_url'; image_url: { url: string } };
+
+export interface IOpenRouterPlugin {
+  id: 'file-parser';
+  pdf: {
+    engine: 'native' | 'pdf-text' | 'mistral-ocr';
+  };
 }
+
+export interface IOpenRouterReasoning {
+  effort: 'none' | 'low' | 'medium' | 'high';
+}
+
+export type IOpenRouterMessage =
+  | { role: 'system'; content: string }
+  | { role: 'user'; content: string | OpenRouterContentPart[] };
 
 export interface IOpenRouterRequest {
   model: string;
@@ -18,6 +33,8 @@ export interface IOpenRouterRequest {
     require_parameters: boolean;
     data_collection: 'allow' | 'deny';
   };
+  reasoning?: IOpenRouterReasoning;
+  plugins?: IOpenRouterPlugin[];
 }
 
 export interface IOpenRouterErrorBody {
