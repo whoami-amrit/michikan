@@ -7,6 +7,7 @@ interface IMapping {
   label: string;
   isLoading?: boolean;
   onLabelChange?: (label: string) => void;
+  pathname?: string;
 }
 
 export const useBreadcrumbs = (mappings: IMapping[]) => {
@@ -15,11 +16,15 @@ export const useBreadcrumbs = (mappings: IMapping[]) => {
   const crumbs: ICrumb[] = useMemo(() => {
     const path = pathname.split('/').filter(Boolean);
 
-    return path.map((segment, index) => ({
-      label: mappings[index].label ?? segment,
-      isLoading: mappings[index].isLoading,
-      onLabelChange: mappings[index].onLabelChange,
-      pathname: `/${path.slice(0, index + 1).join('/')}`,
+    return mappings.map((mapping, index) => ({
+      label: mapping.label,
+      isLoading: mapping.isLoading,
+      onLabelChange: mapping.onLabelChange,
+      pathname:
+        mapping.pathname ??
+        (index === mappings.length - 1
+          ? `/${path.join('/')}`
+          : `/${path.slice(0, index + 1).join('/')}`),
     }));
   }, [pathname, mappings]);
 

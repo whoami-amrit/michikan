@@ -6,10 +6,12 @@ import {
   FilePlusCornerIcon,
   RefreshIcon,
 } from '@hugeicons/core-free-icons';
-import { useSyncExternalStore } from 'react';
+import { ResumeExtractionStatus } from 'db';
+import { useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import {
   type IGetResumesResponse,
+  type IResumeDraftListItem,
   type IResumeLastInteraction,
   ListResumesQuerySchema,
   type ResumeSortByType,
@@ -33,10 +35,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
+import { toast } from '@/components/ui/toast';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
 import { useSortParams } from '@/hooks/use-sort-params';
-import { api } from '@/lib/utils';
+import { api, getErrorToastContent } from '@/lib/utils';
+
+import { DraftsSection } from './drafts-section';
 
 const HOVER_MEDIA_QUERY = '(hover: hover) and (pointer: fine)';
 
@@ -176,7 +181,46 @@ export default function ResumesPage() {
     },
   );
 
+  const { data: drafts, mutate: mutateDrafts } = useSWR<IResumeDraftListItem[]>(
+    '/resumes/drafts',
+    (url: string) => api.get(url).json<IResumeDraftListItem[]>(),
+    {
+      shouldRetryOnError: false,
+      refreshInterval: (latest) =>
+        latest?.some(
+          (draft) =>
+            draft.extractionStatus === ResumeExtractionStatus.QUEUED ||
+            draft.extractionStatus === ResumeExtractionStatus.PROCESSING,
+        )
+          ? 3000
+          : 0,
+    },
+  );
+
+  const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  const handleDeleteDraft = async (draftId: string) => {
+    setDeletingDraftId(draftId);
+    try {
+      await api.delete(`/resumes/drafts/${draftId}`);
+      await mutateDrafts(
+        (current) => (current ? current.filter((draft) => draft.id !== draftId) : current),
+        { revalidate: true },
+      );
+      toast.add({
+        type: 'success',
+        title: 'Draft deleted',
+      });
+    } catch (deleteError) {
+      toast.add({
+        type: 'error',
+        ...getErrorToastContent(deleteError),
+      });
+    } finally {
+      setDeletingDraftId(null);
+    }
+  };
 
   const crumbs = useBreadcrumbs([
     {
@@ -199,6 +243,14 @@ export default function ResumesPage() {
               <div className="grow" />
               <NewResumeButton onClick={onNewResumeClick} />
             </div>
+          )}
+
+          {drafts && drafts.length > 0 && (
+            <DraftsSection
+              drafts={drafts}
+              onDelete={handleDeleteDraft}
+              deletingId={deletingDraftId}
+            />
           )}
 
           {!error && !isLoading && data?.length === 0 && (

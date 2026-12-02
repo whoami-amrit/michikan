@@ -6,14 +6,24 @@ import {
   InformationCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { Resume } from 'db';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import {
   Controller,
+  type FieldErrors,
   FormProvider,
   SubmitHandler,
   useFieldArray,
   useForm,
   useFormContext as useRHFFormContext,
+  useWatch,
 } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { CreateResumeSchema, ICreateResumeDto, ICreateResumeDtoInput, IResumeJson } from 'shared';
@@ -21,6 +31,7 @@ import { CreateResumeSchema, ICreateResumeDto, ICreateResumeDtoInput, IResumeJso
 import { ResumeLintFindings } from '@/components/resume-lint-findings';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Field,
   FieldDescription,
@@ -48,9 +59,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import {
+  computeAppendedSummary,
   DEFAULT_RESUME_NAME,
-  getDefaultNewResumeFormValues,
-  NEW_RESUME_STORAGE_KEY,
+  getBlankResumeFormValues,
+  type IResumeFormHandle,
 } from '@/lib/resume-form';
 import {
   type IResumeJumpTarget,
@@ -70,6 +82,18 @@ type ResumeFormProps =
       jumpTo?: IResumeJumpTarget;
       name?: never;
       onNameChange?: never;
+      initialValues?: never;
+      hydrationKey?: never;
+      onValuesChange?: never;
+      onFirstDirty?: never;
+      onBeforeSubmit?: never;
+      onPublish?: never;
+      autoTriggerValidation?: never;
+      footerLeft?: never;
+      footerRightExtra?: never;
+      submitLabel?: never;
+      initialTab?: never;
+      formHandleRef?: never;
     }
   | {
       type: 'new';
@@ -79,6 +103,39 @@ type ResumeFormProps =
       jumpTo?: never;
       name?: string;
       onNameChange?: (name: string) => void;
+      initialValues?: never;
+      hydrationKey?: never;
+      onValuesChange?: (values: ICreateResumeDtoInput) => void;
+      onFirstDirty?: (values: ICreateResumeDtoInput) => void;
+      onBeforeSubmit?: () => void;
+      onPublish?: never;
+      autoTriggerValidation?: never;
+      footerLeft?: never;
+      footerRightExtra?: never;
+      submitLabel?: never;
+      initialTab?: string;
+      formHandleRef?: RefObject<IResumeFormHandle | null>;
+    }
+  | {
+      type: 'draft';
+      id?: never;
+      data?: never;
+      mutate?: never;
+      jumpTo?: never;
+      initialValues: ICreateResumeDtoInput;
+      hydrationKey?: string | number;
+      name?: string;
+      onNameChange?: (name: string) => void;
+      onValuesChange?: (values: ICreateResumeDtoInput) => void;
+      onFirstDirty?: never;
+      onBeforeSubmit?: never;
+      onPublish: (validData: ICreateResumeDto) => Promise<void>;
+      autoTriggerValidation?: boolean;
+      footerLeft?: ReactNode;
+      footerRightExtra?: ReactNode;
+      submitLabel?: string;
+      initialTab?: string;
+      formHandleRef?: RefObject<IResumeFormHandle | null>;
     };
 
 const useFormContext = () => useRHFFormContext<ICreateResumeDtoInput, unknown, ICreateResumeDto>();
@@ -346,12 +403,154 @@ function HighlightsTipsPopover() {
   );
 }
 
-function ExperienceTab() {
+function ExperienceCard({
+  fieldId,
+  index,
+  onRemove,
+}: {
+  fieldId: string;
+  index: number;
+  onRemove: () => void;
+}) {
   const {
     register,
     control,
+    setValue,
+    trigger,
     formState: { errors },
   } = useFormContext();
+  const isCurrentRole = Boolean(
+    useWatch({
+      control,
+      name: `json.experience.${index}.isCurrentRole`,
+    }),
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <Field className="w-64">
+            <FieldLabel required>Company</FieldLabel>
+            <Input
+              {...register(`json.experience.${index}.company`)}
+              id={resumeFieldId(`json.experience.${index}.company`)}
+              placeholder="Ex. Google"
+              tabIndex={0}
+            />
+            <FieldError errors={[errors.json?.experience?.[index]?.company]} />
+          </Field>
+        </CardTitle>
+        <CardAction>
+          <Button variant="destructive" size="icon-sm" onClick={onRemove} tabIndex={1}>
+            <Icon icon={Cancel01Icon} />
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <FieldGroup>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field>
+              <FieldLabel required>Job Title</FieldLabel>
+              <Input
+                {...register(`json.experience.${index}.title`)}
+                placeholder="Ex. Software Engineer"
+              />
+              <FieldError errors={[errors.json?.experience?.[index]?.title]} />
+            </Field>
+            <Field>
+              <FieldLabel>Location</FieldLabel>
+              <Input
+                {...register(`json.experience.${index}.location`)}
+                placeholder="Ex. San Francisco, CA"
+              />
+              <FieldError errors={[errors.json?.experience?.[index]?.location]} />
+            </Field>
+          </div>
+          <Field className="col-span-2">
+            <div className="flex items-center gap-1.5">
+              <FieldLabel required>Highlights</FieldLabel>
+              <HighlightsTipsPopover />
+            </div>
+            <Textarea
+              className="max-h-80"
+              {...register(`json.experience.${index}.highlights`)}
+              id={resumeFieldId(`json.experience.${index}.highlights`)}
+            />
+            <ResumeLintFindings fieldName={`json.experience.${index}.highlights`} />
+            <FieldDescription>
+              Each new line becomes its own bullet point on your resume — so give every
+              accomplishment its own line. Skip filler; one sharp, quantified line beats three vague
+              ones.
+            </FieldDescription>
+          </Field>
+          <div className="flex flex-wrap items-start gap-4">
+            <Field className="w-44">
+              <FieldLabel required>Start Date</FieldLabel>
+              <Controller
+                name={`json.experience.${index}.startDate`}
+                control={control}
+                render={({ field }) => (
+                  <MonthPicker
+                    {...field}
+                    value={typeof field.value === 'string' ? field.value : undefined}
+                  />
+                )}
+              />
+              <FieldError errors={[errors.json?.experience?.[index]?.startDate]} />
+            </Field>
+            <Field className="w-44">
+              <FieldLabel required={!isCurrentRole}>End Date</FieldLabel>
+              <Controller
+                name={`json.experience.${index}.endDate`}
+                control={control}
+                render={({ field }) => (
+                  <MonthPicker
+                    {...field}
+                    disabled={isCurrentRole}
+                    value={typeof field.value === 'string' ? field.value : undefined}
+                  />
+                )}
+              />
+              <FieldError errors={[errors.json?.experience?.[index]?.endDate]} />
+            </Field>
+          </div>
+          <Controller
+            name={`json.experience.${index}.isCurrentRole`}
+            control={control}
+            render={({ field }) => {
+              const checkboxId = `experience-${fieldId}-current-role`;
+              return (
+                <Field orientation="horizontal" className="w-fit">
+                  <Checkbox
+                    id={checkboxId}
+                    checked={Boolean(field.value)}
+                    onCheckedChange={(checked) => {
+                      field.onChange(checked);
+                      if (checked) {
+                        setValue(`json.experience.${index}.endDate`, undefined, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      } else {
+                        void trigger(`json.experience.${index}.endDate`);
+                      }
+                    }}
+                  />
+                  <FieldLabel htmlFor={checkboxId} className="font-normal cursor-pointer">
+                    Currently working here
+                  </FieldLabel>
+                </Field>
+              );
+            }}
+          />
+        </FieldGroup>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ExperienceTab() {
   const { fields, append, remove } = useFieldArray<ICreateResumeDtoInput, 'json.experience'>({
     name: 'json.experience',
   });
@@ -359,102 +558,13 @@ function ExperienceTab() {
   return (
     <FieldGroup>
       <FieldSet>
-        {fields.map((_, index) => (
-          <Card key={index}>
-            <CardHeader>
-              <CardTitle>
-                <Field className="w-64">
-                  <FieldLabel required>Company</FieldLabel>
-                  <Input
-                    {...register(`json.experience.${index}.company`)}
-                    id={resumeFieldId(`json.experience.${index}.company`)}
-                    placeholder="Ex. Google"
-                    tabIndex={0}
-                  />
-                  <FieldError errors={[errors.json?.experience?.[index]?.company]} />
-                </Field>
-              </CardTitle>
-              <CardAction>
-                <Button
-                  variant="destructive"
-                  size="icon-sm"
-                  onClick={() => remove(index)}
-                  tabIndex={1}
-                >
-                  <Icon icon={Cancel01Icon} />
-                </Button>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              <FieldGroup>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Field>
-                    <FieldLabel required>Job Title</FieldLabel>
-                    <Input
-                      {...register(`json.experience.${index}.title`)}
-                      placeholder="Ex. Software Engineer"
-                    />
-                    <FieldError errors={[errors.json?.experience?.[index]?.title]} />
-                  </Field>
-                  <Field>
-                    <FieldLabel>Location</FieldLabel>
-                    <Input
-                      {...register(`json.experience.${index}.location`)}
-                      placeholder="Ex. San Francisco, CA"
-                    />
-                    <FieldError errors={[errors.json?.experience?.[index]?.location]} />
-                  </Field>
-                </div>
-                <Field className="col-span-2">
-                  <div className="flex items-center gap-1.5">
-                    <FieldLabel required>Highlights</FieldLabel>
-                    <HighlightsTipsPopover />
-                  </div>
-                  <Textarea
-                    className="max-h-80"
-                    {...register(`json.experience.${index}.highlights`)}
-                    id={resumeFieldId(`json.experience.${index}.highlights`)}
-                  />
-                  <ResumeLintFindings fieldName={`json.experience.${index}.highlights`} />
-                  <FieldDescription>
-                    Each new line becomes its own bullet point on your resume — so give every
-                    accomplishment its own line. Skip filler; one sharp, quantified line beats three
-                    vague ones.
-                  </FieldDescription>
-                </Field>
-                <div className="flex gap-4">
-                  <Field className="w-44">
-                    <FieldLabel required>Start Date</FieldLabel>
-                    <Controller
-                      name={`json.experience.${index}.startDate`}
-                      control={control}
-                      render={({ field }) => (
-                        <MonthPicker
-                          {...field}
-                          value={typeof field.value === 'string' ? field.value : undefined}
-                        />
-                      )}
-                    />
-                    <FieldError errors={[errors.json?.experience?.[index]?.startDate]} />
-                  </Field>
-                  <Field className="w-44">
-                    <FieldLabel>End Date</FieldLabel>
-                    <Controller
-                      name={`json.experience.${index}.endDate`}
-                      control={control}
-                      render={({ field }) => (
-                        <MonthPicker
-                          {...field}
-                          value={typeof field.value === 'string' ? field.value : undefined}
-                        />
-                      )}
-                    />
-                    <FieldError errors={[errors.json?.experience?.[index]?.endDate]} />
-                  </Field>
-                </div>
-              </FieldGroup>
-            </CardContent>
-          </Card>
+        {fields.map((field, index) => (
+          <ExperienceCard
+            key={field.id}
+            fieldId={field.id}
+            index={index}
+            onRemove={() => remove(index)}
+          />
         ))}
         <div className="flex justify-end">
           <Button
@@ -650,11 +760,12 @@ function ProjectsTab() {
                         </FieldDescription>
                       </Field>
                       <Field>
-                        <FieldLabel>Technologies</FieldLabel>
+                        <FieldLabel required>Technologies</FieldLabel>
                         <Input
                           {...register(`json.projects.${index}.technologies`)}
                           placeholder="Next.js, NestJS, Prisma"
                         />
+                        <FieldError errors={[errors.json?.projects?.[index]?.technologies]} />
                       </Field>
                       <Field>
                         <FieldLabel>URL</FieldLabel>
@@ -693,8 +804,6 @@ function ProjectsTab() {
 }
 
 function SummaryTab() {
-  // todo: this is supposed to be for staff engineers (very senior people) or who have made a career switch or explain a gap in your career
-  // todo: refer r/EngineeringResume wiki for all the good to haves & etc
   const {
     register,
     formState: { errors },
@@ -728,13 +837,44 @@ export function ResumeForm({
   jumpTo,
   name,
   onNameChange,
+  initialValues,
+  hydrationKey,
+  onValuesChange,
+  onFirstDirty,
+  onBeforeSubmit,
+  onPublish,
+  autoTriggerValidation,
+  footerLeft,
+  footerRightExtra,
+  submitLabel,
+  initialTab,
+  formHandleRef,
 }: ResumeFormProps) {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<string>(jumpTo?.tab ?? TabKeys.PersonalInfo);
+  const [activeTab, setActiveTab] = useState<string>(
+    jumpTo?.tab ?? initialTab ?? TabKeys.PersonalInfo,
+  );
   const [handledJump, setHandledJump] = useState(jumpTo);
   const [isScrolled, setIsScrolled] = useState(false);
   const tabsScrollRef = useRef<HTMLDivElement>(null);
   const [tabsScrollEdges, setTabsScrollEdges] = useState({ left: false, right: false });
+  const suppressSubscribeRef = useRef(false);
+  const hasFiredFirstDirtyRef = useRef(false);
+  const prevHydrationKeyRef = useRef(hydrationKey);
+  const triggeredValidationRef = useRef<{ active: boolean; key: string | number | undefined }>({
+    active: false,
+    key: undefined,
+  });
+  const onValuesChangeRef = useRef(onValuesChange);
+  const onFirstDirtyRef = useRef(onFirstDirty);
+
+  useEffect(() => {
+    onValuesChangeRef.current = onValuesChange;
+  }, [onValuesChange]);
+
+  useEffect(() => {
+    onFirstDirtyRef.current = onFirstDirty;
+  }, [onFirstDirty]);
 
   const updateTabsScrollEdges = useCallback(() => {
     const el = tabsScrollRef.current;
@@ -811,8 +951,10 @@ export function ResumeForm({
   const methods = useForm<ICreateResumeDtoInput, unknown, ICreateResumeDto>({
     defaultValues:
       type === 'new'
-        ? getDefaultNewResumeFormValues()
-        : (convertNullsToUndefined(data) as ICreateResumeDtoInput),
+        ? getBlankResumeFormValues()
+        : type === 'draft'
+          ? initialValues
+          : (convertNullsToUndefined(data) as ICreateResumeDtoInput),
     mode: 'onBlur',
     resolver: zodResolver(CreateResumeSchema),
   });
@@ -825,6 +967,63 @@ export function ResumeForm({
   const lintFindings = useResumeLint(methods.control);
 
   useEffect(() => {
+    if (type !== 'draft' || hydrationKey === prevHydrationKeyRef.current) {
+      return;
+    }
+
+    prevHydrationKeyRef.current = hydrationKey;
+    suppressSubscribeRef.current = true;
+    try {
+      reset(initialValues);
+    } finally {
+      suppressSubscribeRef.current = false;
+    }
+  }, [hydrationKey, initialValues, reset, type]);
+
+  useEffect(() => {
+    if (type !== 'draft' || !autoTriggerValidation) {
+      return;
+    }
+
+    if (
+      triggeredValidationRef.current.active &&
+      triggeredValidationRef.current.key === hydrationKey
+    ) {
+      return;
+    }
+
+    triggeredValidationRef.current = { active: true, key: hydrationKey };
+    void methods.trigger();
+  }, [autoTriggerValidation, hydrationKey, methods, type]);
+
+  useImperativeHandle(
+    formHandleRef,
+    () => ({
+      appendSummary: (text: string) => {
+        const currentRaw = methods.getValues('json.summary');
+        const currentSummary = typeof currentRaw === 'string' ? currentRaw : '';
+        const result = computeAppendedSummary(currentSummary, text);
+        if (result.appended) {
+          methods.setValue('json.summary', result.nextSummary, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+        }
+        return result;
+      },
+      setSummary: (nextSummary: string) => {
+        methods.setValue('json.summary', nextSummary, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      },
+      getValues: () => methods.getValues(),
+      getActiveTab: () => activeTab,
+    }),
+    [activeTab, methods],
+  );
+
+  useEffect(() => {
     if (type === 'edit') {
       return;
     }
@@ -834,7 +1033,16 @@ export function ResumeForm({
         values: true,
       },
       callback: ({ values }) => {
-        localStorage.setItem(NEW_RESUME_STORAGE_KEY, JSON.stringify(values));
+        if (suppressSubscribeRef.current) {
+          return;
+        }
+
+        if (type === 'new' && !hasFiredFirstDirtyRef.current) {
+          hasFiredFirstDirtyRef.current = true;
+          onFirstDirtyRef.current?.(values);
+        }
+
+        onValuesChangeRef.current?.(values);
       },
     });
 
@@ -844,8 +1052,15 @@ export function ResumeForm({
   }, [subscribe, type]);
 
   useEffect(() => {
-    if (type === 'new' && name !== undefined) {
-      methods.setValue('name', name, { shouldValidate: true });
+    if ((type === 'new' || type === 'draft') && name !== undefined) {
+      if (name !== methods.getValues('name')) {
+        suppressSubscribeRef.current = true;
+        try {
+          methods.setValue('name', name, { shouldValidate: true });
+        } finally {
+          suppressSubscribeRef.current = false;
+        }
+      }
     }
   }, [methods, name, type]);
 
@@ -853,14 +1068,20 @@ export function ResumeForm({
     event?.preventDefault();
 
     try {
+      if (type === 'draft') {
+        await onPublish(formData);
+        return;
+      }
+
       if (type === 'new') {
-        const { id } = await api
+        onBeforeSubmit?.();
+        const { id: createdId } = await api
           .post('/resumes', {
             json: formData,
           })
           .json<Resume>();
 
-        await navigate(`/resumes/${id}`);
+        await navigate(`/resumes/${createdId}`);
         return;
       }
 
@@ -877,12 +1098,25 @@ export function ResumeForm({
     }
   };
 
+  const onInvalid = (formErrors: FieldErrors<ICreateResumeDtoInput>) => {
+    const jsonErrors = formErrors.json;
+    if (!jsonErrors) {
+      return;
+    }
+
+    const firstErrorTab = tabs.find(([tabKey]) => Boolean(jsonErrors[tabKey]));
+    if (firstErrorTab) {
+      setActiveTab(firstErrorTab[0]);
+    }
+  };
+
   return (
     <FormProvider {...methods}>
       <resumeLintContext.Provider value={lintFindings}>
         <form
-          // eslint-disable-next-line @typescript-eslint/no-misused-promises
-          onSubmit={handleSubmit(onSubmit)}
+          onSubmit={(event) => {
+            void handleSubmit(onSubmit, onInvalid)(event);
+          }}
           className="flex flex-col gap-6 grow"
         >
           <Tabs
@@ -953,25 +1187,35 @@ export function ResumeForm({
               <SummaryTab />
             </TabsContent>
           </Tabs>
-          <div className="flex justify-between self-end sticky bottom-0 py-4 z-10 w-full before:content-[''] before:w-[calc(100%+24px)] before:bg-background before:border before:border-t-border before:border-transparent before:absolute before:-left-3 before:h-full before:top-0 before:z-[-1]">
-            <div />
-            <div className="flex gap-2 items-center">
+          <div className="flex justify-between gap-4 self-end sticky bottom-0 py-4 z-10 w-full before:content-[''] before:w-[calc(100%+24px)] before:bg-background before:border before:border-t-border before:border-transparent before:absolute before:-left-3 before:h-full before:top-0 before:z-[-1]">
+            <div className="flex items-center gap-2 min-w-0">
+              {type === 'draft' ? footerLeft : null}
+            </div>
+            <div className="flex gap-2 items-center shrink-0">
               {isSubmitting && <Spinner className="size-4" />}
               {type === 'new' && (
                 <Button
                   type="reset"
                   onClick={() => {
-                    reset();
-                    onNameChange?.(DEFAULT_RESUME_NAME);
-                    localStorage.removeItem(NEW_RESUME_STORAGE_KEY);
+                    suppressSubscribeRef.current = true;
+                    try {
+                      reset(getBlankResumeFormValues());
+                    } finally {
+                      suppressSubscribeRef.current = false;
+                    }
+                    if (name !== DEFAULT_RESUME_NAME) {
+                      onNameChange?.(DEFAULT_RESUME_NAME);
+                    }
                   }}
                   variant="secondary"
                 >
                   Reset
                 </Button>
               )}
+              {type === 'draft' ? footerRightExtra : null}
               <Button variant="default" type="submit" disabled={isSubmitting}>
-                {type === 'new' ? 'Save' : 'Update'}
+                {submitLabel ??
+                  (type === 'new' ? 'Save' : type === 'draft' ? 'Save Resume' : 'Update')}
               </Button>
             </div>
           </div>

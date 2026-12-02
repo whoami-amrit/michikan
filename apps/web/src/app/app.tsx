@@ -24,6 +24,7 @@ import JobsPage from './jobs/list';
 import { NewJobPage } from './jobs/new';
 import Layout from './layout';
 import { ResumeDetailPage } from './resumes/detail';
+import { ResumeDraftPage } from './resumes/draft';
 import ResumesPage from './resumes/list';
 import { NewResumePage } from './resumes/new';
 import UserPage from './user';
@@ -89,6 +90,7 @@ function App() {
                   <Route path="resumes">
                     <Route index element={<ResumesPage />} />
                     <Route path="new" element={<NewResumePage />} />
+                    <Route path="drafts/:id" element={<ResumeDraftPage />} />
                     <Route path=":id" element={<ResumeDetailPage />} />
                   </Route>
                   <Route path="*" element={<Navigate to="/resumes" replace />} />
