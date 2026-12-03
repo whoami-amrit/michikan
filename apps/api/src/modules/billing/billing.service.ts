@@ -419,6 +419,8 @@ export class BillingService {
 
     switch (sub.status) {
       case 'active': {
+        const isNewProUpgrade =
+          getEffectivePlan(user) !== Plan.PRO && user.dodoSubscriptionId !== sub.subscription_id;
         await tx.user.update({
           where: { id: user.id },
           data: {
@@ -431,6 +433,7 @@ export class BillingService {
             dodoSubscriptionId: sub.subscription_id,
             dodoSubscriptionStatus: 'active',
             cancelAtNextBillingDate: Boolean(sub.cancel_at_next_billing_date),
+            ...(isNewProUpgrade ? { autoAnalyseResume: true } : {}),
           },
         });
         return;

@@ -254,8 +254,19 @@ export class AuthService {
     );
   }
 
-  logout(res: Response) {
-    this.setAuthCookies(res, '', '');
+  async logout(userId: User['id'], req: Request, res: Response): Promise<void> {
+    const refreshPayload = await this.decodeRefreshToken(
+      req.cookies?.[REFRESH_TOKEN_COOKIE_NAME],
+      true,
+    );
+
+    if (refreshPayload?.sub === userId && refreshPayload.sid) {
+      await this.prisma.session.deleteMany({
+        where: { id: refreshPayload.sid, userId },
+      });
+    }
+
+    this.clearAuthCookies(res);
   }
 
   async refresh(req: Request, res: Response): Promise<void> {
@@ -390,7 +401,10 @@ export class AuthService {
     }
   }
 
-  private async decodeRefreshToken(token: unknown): Promise<IJwtRefreshPayload | null> {
+  private async decodeRefreshToken(
+    token: unknown,
+    ignoreExpiration = false,
+  ): Promise<IJwtRefreshPayload | null> {
     if (typeof token !== 'string' || !token) {
       return null;
     }
@@ -398,6 +412,7 @@ export class AuthService {
     try {
       const payload = await this.jwtService.verifyAsync<IJwtRefreshPayload>(token, {
         secret: this.config.jwtSecret,
+        ...(ignoreExpiration ? { ignoreExpiration: true } : {}),
       });
       return payload.type === 'refresh' ? payload : null;
     } catch {
@@ -405,13 +420,17 @@ export class AuthService {
     }
   }
 
-  private setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
-    const cookieBase = {
+  private getAuthCookieOptions() {
+    return {
       httpOnly: true,
       sameSite: 'lax' as const,
       secure: true,
       path: '/api/v1',
     };
+  }
+
+  private setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
+    const cookieBase = this.getAuthCookieOptions();
 
     res.cookie(ACCESS_TOKEN_COOKIE_NAME, accessToken, {
       ...cookieBase,
@@ -422,6 +441,13 @@ export class AuthService {
       ...cookieBase,
       maxAge: TOKEN_VALIDITY_MAP.refresh,
     });
+  }
+
+  private clearAuthCookies(res: Response) {
+    const cookieBase = this.getAuthCookieOptions();
+
+    res.clearCookie(ACCESS_TOKEN_COOKIE_NAME, cookieBase);
+    res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, cookieBase);
   }
 
   private extractSessionMetadata(req: Request): Pick<Session, 'ip' | 'userAgent'> {

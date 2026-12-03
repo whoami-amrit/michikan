@@ -84,7 +84,11 @@ export class AuthController {
 
   @Delete('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  logout(@Res({ passthrough: true }) res: Response) {
-    return this.authService.logout(res);
+  logout(
+    @CurrentUser() user: IJwtAccessPayload,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.authService.logout(user.sub, req, res);
   }
 }

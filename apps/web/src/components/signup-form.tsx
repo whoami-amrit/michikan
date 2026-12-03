@@ -96,6 +96,21 @@ export function SignupForm() {
               {isSubmitting && <Icon icon={Loading03Icon} className="size-4 animate-spin" />}
               Create Account
             </Button>
+            <FieldDescription className="px-6 text-center text-xs">
+              By creating an account, you agree to our{' '}
+              <a href="https://www.michikan.dev/terms" target="_blank" rel="noopener noreferrer">
+                Terms of Service
+              </a>
+              ,{' '}
+              <a href="https://www.michikan.dev/privacy" target="_blank" rel="noopener noreferrer">
+                Privacy Policy
+              </a>
+              , and{' '}
+              <a href="https://www.michikan.dev/refund" target="_blank" rel="noopener noreferrer">
+                Refund Policy
+              </a>
+              .
+            </FieldDescription>
             <FieldDescription className="px-6 text-center">
               Already have an account? <NavLink to="/login">Log in</NavLink>
             </FieldDescription>

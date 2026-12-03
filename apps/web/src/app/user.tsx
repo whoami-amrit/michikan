@@ -7,7 +7,7 @@ import {
 import { Plan } from 'db';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { IAiUsageResponse, IUserResponse } from 'shared';
+import { IAiUsageResponse, IUserResponse, UpdateUserSchema } from 'shared';
 import useSWR, { mutate } from 'swr';
 
 import AppHeader from '@/components/app-header';
@@ -15,7 +15,9 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
@@ -34,7 +36,7 @@ const formatDateTime = (iso: string) => new Date(iso).toLocaleString();
 
 const getPlanDescription = (user: IUserResponse) => {
   if (user.plan !== Plan.PRO) {
-    return 'Upgrade to Pro ($5/mo) for 100 daily AI runs.';
+    return 'Upgrade to Pro ($5 USD/month, recurring monthly + applicable taxes) for 100 daily AI runs.';
   }
 
   if (user.subscriptionStatus === 'past_due') {
@@ -115,6 +117,86 @@ const runBillingAction = async (
   }
 };
 
+function ProfileCard() {
+  const user = useUserContext();
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  if (!user) {
+    return null;
+  }
+
+  const name = draftName ?? user.name;
+  const trimmedName = name.trim();
+  const parsed = UpdateUserSchema.safeParse({ name: trimmedName });
+  const validationError =
+    trimmedName.length === 0
+      ? 'Name is required'
+      : parsed.success
+        ? null
+        : (parsed.error.issues[0]?.message ?? 'Invalid name');
+  const isUnchanged = trimmedName === user.name;
+  const isDirty = draftName !== null && name !== user.name;
+  const showValidationError = isDirty && validationError !== null;
+  const canSave = !isSaving && !isUnchanged && validationError === null;
+
+  const handleSave = async () => {
+    if (!canSave || !parsed.success || !parsed.data.name) {
+      return;
+    }
+
+    const nextName = parsed.data.name;
+    setIsSaving(true);
+
+    try {
+      await api.patch(CURRENT_USER_KEY, { json: { name: nextName } });
+      await mutate<IUserResponse>(CURRENT_USER_KEY, { ...user, name: nextName }, false);
+      setDraftName(null);
+      toast.add({ type: 'success', title: 'Name updated' });
+    } catch (error) {
+      toast.add({ type: 'error', ...getErrorToastContent(error) });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Profile</CardTitle>
+        <CardDescription>{user.email}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSave();
+          }}
+        >
+          <Field data-invalid={showValidationError ? 'true' : undefined}>
+            <FieldLabel htmlFor="profile-name">Full name</FieldLabel>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Input
+                id="profile-name"
+                value={name}
+                onChange={(e) => setDraftName(e.target.value)}
+                disabled={isSaving}
+                aria-invalid={showValidationError || undefined}
+                placeholder="Your full name"
+              />
+              <Button type="submit" disabled={!canSave} className="sm:shrink-0">
+                {isSaving && <Spinner className="size-4" />}
+                Save
+              </Button>
+            </div>
+            {showValidationError && <FieldError>{validationError}</FieldError>}
+          </Field>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
 function PlanCard() {
   const user = useUserContext();
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
@@ -139,30 +221,64 @@ function PlanCard() {
         <CardContent className="flex flex-col gap-4">
           <PlanStatusAlert user={user} />
           {showActions && (
-            <div className="flex flex-wrap items-center gap-2">
-              {user.plan === Plan.FREE && (
-                <Button
-                  disabled={isStartingCheckout || isOpeningPortal}
-                  onClick={() => void runBillingAction(startProCheckout, setIsStartingCheckout)}
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {user.plan === Plan.FREE && (
+                  <Button
+                    disabled={isStartingCheckout || isOpeningPortal}
+                    onClick={() => void runBillingAction(startProCheckout, setIsStartingCheckout)}
+                  >
+                    {isStartingCheckout ? (
+                      <Spinner className="size-4" />
+                    ) : (
+                      <Icon icon={CrownIcon} />
+                    )}
+                    Upgrade to Pro ($5/mo)
+                  </Button>
+                )}
+                {user.hasBillingAccount && (
+                  <Button
+                    variant="outline"
+                    disabled={isStartingCheckout || isOpeningPortal}
+                    onClick={() => void runBillingAction(openBillingPortal, setIsOpeningPortal)}
+                  >
+                    {isOpeningPortal ? (
+                      <Spinner className="size-4" />
+                    ) : (
+                      <Icon icon={ExternalLinkIcon} />
+                    )}
+                    Manage billing
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                <a
+                  href="https://www.michikan.dev/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline-offset-4 hover:underline"
                 >
-                  {isStartingCheckout ? <Spinner className="size-4" /> : <Icon icon={CrownIcon} />}
-                  Upgrade to Pro ($5/mo)
-                </Button>
-              )}
-              {user.hasBillingAccount && (
-                <Button
-                  variant="outline"
-                  disabled={isStartingCheckout || isOpeningPortal}
-                  onClick={() => void runBillingAction(openBillingPortal, setIsOpeningPortal)}
+                  Terms
+                </a>
+                {' · '}
+                <a
+                  href="https://www.michikan.dev/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline-offset-4 hover:underline"
                 >
-                  {isOpeningPortal ? (
-                    <Spinner className="size-4" />
-                  ) : (
-                    <Icon icon={ExternalLinkIcon} />
-                  )}
-                  Manage billing
-                </Button>
-              )}
+                  Privacy
+                </a>
+                {' · '}
+                <a
+                  href="https://www.michikan.dev/refund"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline-offset-4 hover:underline"
+                >
+                  Refund Policy
+                </a>
+              </p>
             </div>
           )}
         </CardContent>
@@ -179,11 +295,11 @@ function UsageCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>AI analysis runs</CardTitle>
+        <CardTitle>AI runs</CardTitle>
         <CardDescription>
           {usage?.window === 'day'
-            ? 'Your daily limit resets at midnight UTC.'
-            : 'Free runs are a lifetime limit.'}
+            ? 'Shared across resume analysis and import. Your daily limit resets at midnight UTC.'
+            : 'Shared across resume analysis and import. Free runs are a lifetime limit.'}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -339,6 +455,7 @@ export default function UserPage() {
             </AlertDescription>
           </Alert>
         )}
+        <ProfileCard />
         <PlanCard />
         <UsageCard />
         <SettingsCard />

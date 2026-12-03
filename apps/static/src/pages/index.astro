@@ -26,15 +26,16 @@ const latestPosts = (await getCollection("blog", ({ data }) => !data.draft))
 const freeFeatures = [
   "Unlimited structured resumes and LaTeX PDF exports",
   "Unlimited live linting in the editor as you type",
-  "10 lifetime AI resume analysis runs",
+  "10 lifetime AI runs (shared across resume analysis and resume import)",
+  "Optional automatic resume analysis on save (off by default in Account settings)",
   "Full job application tracker with linked resumes",
 ];
 
 const proFeatures = [
   "Everything in Free",
-  "100 AI resume analysis runs per UTC day",
-  "Optional automatic analysis when you save edits",
-  "Priority access while self-serve checkout lands in v1.0",
+  "100 AI runs per UTC day (shared across resume analysis and resume import)",
+  "Automatic resume analysis on save enabled by default (toggleable anytime)",
+  "Self-serve billing portal to manage or cancel anytime",
 ];
 ---
 
@@ -54,8 +55,8 @@ const proFeatures = [
           class="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
         >
           <Sparkles className="size-3.5 text-primary" />
-          <span>Michikan 1.0 launches December 1</span>
-          <span class="text-muted-foreground">Read the analysis guide</span>
+          <span>0-100 AI Resume Analysis</span>
+          <span class="text-muted-foreground">Read the guide</span>
         </a>
         <p class="text-sm font-medium text-primary">
           Resume builder, wording audit, and job tracker
@@ -141,8 +142,9 @@ const proFeatures = [
           </h2>
           <p class="max-w-2xl text-muted-foreground">
             Resume editing, PDF downloads, live editor linting, and job tracking
-            are free. AI analysis runs use a simple allowance, and the full
-            codebase is open source on GitHub.
+            are free. AI runs (shared across resume analysis and resume import)
+            use a simple allowance, and the full codebase is open source on
+            GitHub.
           </p>
         </div>
         <a
@@ -188,18 +190,16 @@ const proFeatures = [
         <Card className="border-primary/40">
           <CardHeader>
             <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <CardTitle>Pro</CardTitle>
-                <Badge>v1.0 Checkout Dec 1</Badge>
-              </div>
+              <CardTitle>Pro</CardTitle>
               <span class="font-heading text-2xl font-semibold">
-                $5<span class="text-sm font-normal text-muted-foreground"
+                $5 USD<span class="text-sm font-normal text-muted-foreground"
                   >/month</span
                 >
               </span>
             </div>
             <CardDescription>
               Built for active job searches with heavy resume iteration.
+              Recurring monthly billing, $5 USD/month (plus applicable taxes).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -215,13 +215,11 @@ const proFeatures = [
             </ul>
           </CardContent>
           <CardFooter className="flex flex-wrap gap-3">
-            <a
-              href="mailto:amrit.kashyap@proton.me?subject=Michikan%20Pro%20Early%20Access"
-            >
-              <Button variant="secondary">Email for early Pro access</Button>
+            <a href="https://app.michikan.dev/user">
+              <Button>Upgrade in App</Button>
             </a>
             <a href="https://app.michikan.dev/signup">
-              <Button variant="ghost">Try Free first</Button>
+              <Button variant="ghost">Start Free</Button>
             </a>
           </CardFooter>
         </Card>

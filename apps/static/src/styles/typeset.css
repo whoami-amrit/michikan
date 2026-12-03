@@ -396,7 +396,8 @@
       margin-block-start: 0;
     }
     &:where(.typeset-scroll table) {
-      width: max-content;
+      width: 100%;
+      min-width: 36rem;
       max-width: none;
     }
     &:where(thead th) {

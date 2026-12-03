@@ -428,6 +428,108 @@ describe('BillingService', () => {
           dodoSubscriptionId: 'sub_123',
           dodoSubscriptionStatus: 'active',
           cancelAtNextBillingDate: false,
+          autoAnalyseResume: true,
+        },
+      });
+    });
+
+    it('does not overwrite autoAnalyseResume on subscription.renewed for active Pro user with autoAnalyseResume false', async () => {
+      const user = makeUserRecord({
+        plan: Plan.PRO,
+        dodoCustomerId: 'cus_123',
+        dodoSubscriptionId: 'sub_123',
+        dodoSubscriptionStatus: 'active',
+        autoAnalyseResume: false,
+      });
+      unwrapWebhook.mockReturnValueOnce(
+        makeWebhookEvent({
+          business_id: 'bus_1',
+          timestamp: FIXED_NOW.toISOString(),
+          type: 'subscription.renewed',
+          data: makeSubscriptionData({ status: 'active' }),
+        }),
+      );
+      txUserFindUnique.mockResolvedValueOnce(user);
+
+      await service.handleWebhook('{}', DEFAULT_HEADERS);
+
+      expect(txUserUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: {
+          plan: Plan.PRO,
+          planExpiresAt: null,
+          dodoCustomerId: 'cus_123',
+          dodoSubscriptionId: 'sub_123',
+          dodoSubscriptionStatus: 'active',
+          cancelAtNextBillingDate: false,
+        },
+      });
+    });
+
+    it('does not overwrite autoAnalyseResume on subscription.unpaused for same subscription_id with autoAnalyseResume false', async () => {
+      const user = makeUserRecord({
+        plan: Plan.FREE,
+        dodoCustomerId: 'cus_123',
+        dodoSubscriptionId: 'sub_123',
+        dodoSubscriptionStatus: 'paused',
+        autoAnalyseResume: false,
+      });
+      unwrapWebhook.mockReturnValueOnce(
+        makeWebhookEvent({
+          business_id: 'bus_1',
+          timestamp: FIXED_NOW.toISOString(),
+          type: 'subscription.unpaused',
+          data: makeSubscriptionData({ status: 'paused' }),
+        }),
+      );
+      retrieveSubscription.mockResolvedValueOnce(makeSubscriptionData({ status: 'active' }));
+      txUserFindUnique.mockResolvedValueOnce(user);
+
+      await service.handleWebhook('{}', DEFAULT_HEADERS);
+
+      expect(txUserUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: {
+          plan: Plan.PRO,
+          planExpiresAt: null,
+          dodoCustomerId: 'cus_123',
+          dodoSubscriptionId: 'sub_123',
+          dodoSubscriptionStatus: 'active',
+          cancelAtNextBillingDate: false,
+        },
+      });
+    });
+
+    it('sets autoAnalyseResume to true when re-subscribing with a new subscription_id after expiring back to Free', async () => {
+      const user = makeUserRecord({
+        plan: Plan.FREE,
+        dodoCustomerId: 'cus_123',
+        dodoSubscriptionId: 'sub_old',
+        dodoSubscriptionStatus: 'expired',
+        autoAnalyseResume: false,
+      });
+      unwrapWebhook.mockReturnValueOnce(
+        makeWebhookEvent({
+          business_id: 'bus_1',
+          timestamp: FIXED_NOW.toISOString(),
+          type: 'subscription.active',
+          data: makeSubscriptionData({ subscription_id: 'sub_new', status: 'active' }),
+        }),
+      );
+      txUserFindUnique.mockResolvedValueOnce(user);
+
+      await service.handleWebhook('{}', DEFAULT_HEADERS);
+
+      expect(txUserUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: {
+          plan: Plan.PRO,
+          planExpiresAt: null,
+          dodoCustomerId: 'cus_123',
+          dodoSubscriptionId: 'sub_new',
+          dodoSubscriptionStatus: 'active',
+          cancelAtNextBillingDate: false,
+          autoAnalyseResume: true,
         },
       });
     });
@@ -965,6 +1067,7 @@ describe('BillingService', () => {
           dodoSubscriptionId: 'sub_123',
           dodoSubscriptionStatus: 'active',
           cancelAtNextBillingDate: true,
+          autoAnalyseResume: true,
         },
       });
     });
