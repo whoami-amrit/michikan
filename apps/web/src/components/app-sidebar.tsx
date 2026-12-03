@@ -27,8 +27,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { PAYMENTS_URL } from '@/lib/constants';
-import { api, cn } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
+import { toast } from '@/components/ui/toast';
+import { startProCheckout } from '@/lib/billing';
+import { api, cn, getErrorToastContent } from '@/lib/utils';
 
 import { Button } from './ui/button';
 
@@ -52,6 +54,7 @@ function UpgradePlanItem() {
   const { data: usage } = useSWR<IAiUsageResponse>(AI_USAGE_KEY, {
     fetcher: () => api.get(AI_USAGE_KEY).json<IAiUsageResponse>(),
   });
+  const [isStartingCheckout, setIsStartingCheckout] = React.useState(false);
 
   if (usage?.plan !== Plan.FREE) {
     return null;
@@ -60,6 +63,18 @@ function UpgradePlanItem() {
   const left = Math.max(usage.limit - usage.used, 0);
   const isLowUsage = left < usage.limit / 2;
   const title = left > usage.limit / 2 ? 'Unlock unlimited polish' : "Don't lose your momentum";
+
+  const handleUpgrade = async () => {
+    setIsStartingCheckout(true);
+
+    try {
+      await startProCheckout();
+    } catch (error) {
+      toast.add({ type: 'error', ...getErrorToastContent(error) });
+    } finally {
+      setIsStartingCheckout(false);
+    }
+  };
 
   return (
     <Item
@@ -70,7 +85,13 @@ function UpgradePlanItem() {
         isLowUsage && 'text-amber-600 dark:text-amber-400',
       )}
       render={
-        <a href={PAYMENTS_URL} target="_blank" rel="noopener noreferrer" aria-label={title} />
+        <button
+          type="button"
+          onClick={() => void handleUpgrade()}
+          disabled={isStartingCheckout}
+          aria-label={title}
+          className="text-left disabled:opacity-60"
+        />
       }
     >
       <ItemContent className="group-data-[collapsible=icon]:hidden">
@@ -87,8 +108,17 @@ function UpgradePlanItem() {
         variant="icon"
         className="group-has-data-[slot=item-description]/item:translate-y-0 group-has-data-[slot=item-description]/item:self-center"
       >
-        <Icon icon={ExternalLinkIcon} className="hidden size-4 group-hover/upgrade-item:block" />
-        <Icon icon={CrownPlusIcon} className="size-4 group-hover/upgrade-item:hidden" />
+        {isStartingCheckout ? (
+          <Spinner className="size-4" />
+        ) : (
+          <>
+            <Icon
+              icon={ExternalLinkIcon}
+              className="hidden size-4 group-hover/upgrade-item:block"
+            />
+            <Icon icon={CrownPlusIcon} className="size-4 group-hover/upgrade-item:hidden" />
+          </>
+        )}
       </ItemMedia>
     </Item>
   );

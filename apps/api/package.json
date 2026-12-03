@@ -41,6 +41,7 @@
     "bullmq": "^5.76.6",
     "cookie-parser": "^1.4.7",
     "db": "workspace:*",
+    "dodopayments": "^2.63.1",
     "escape-latex": "^1.2.0",
     "helmet": "^8.1.0",
     "jszip": "^3.10.2",

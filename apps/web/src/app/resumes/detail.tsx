@@ -41,7 +41,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast';
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
-import { HttpStatus, PAYMENTS_URL } from '@/lib/constants';
+import { startProCheckout } from '@/lib/billing';
+import { HttpStatus } from '@/lib/constants';
 import { useUserContext } from '@/lib/contexts/user/hook';
 import { type IResolvedFinding, type IResumeJumpTarget } from '@/lib/resume-lint';
 import { api, getErrorToastContent } from '@/lib/utils';
@@ -286,6 +287,20 @@ function SummarySection({
   onAnalyse: () => void;
   onOpenField: (target: IResolvedFinding) => void;
 }) {
+  const [isStartingCheckout, setIsStartingCheckout] = useState(false);
+
+  const handleUpgrade = async () => {
+    setIsStartingCheckout(true);
+
+    try {
+      await startProCheckout();
+    } catch (error) {
+      toast.add({ type: 'error', ...getErrorToastContent(error) });
+    } finally {
+      setIsStartingCheckout(false);
+    }
+  };
+
   if (!resume) {
     return <Spinner />;
   }
@@ -339,11 +354,8 @@ function SummarySection({
                 Try again
               </Button>
             ) : (
-              <Button
-                nativeButton={false}
-                render={<a href={PAYMENTS_URL} target="_blank" rel="noopener noreferrer" />}
-              >
-                <Icon icon={CrownIcon} />
+              <Button disabled={isStartingCheckout} onClick={() => void handleUpgrade()}>
+                {isStartingCheckout ? <Spinner className="size-4" /> : <Icon icon={CrownIcon} />}
                 Upgrade
               </Button>
             )}

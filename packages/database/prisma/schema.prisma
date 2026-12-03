@@ -148,13 +148,24 @@ model User {
   resumeRenderWorkers ResumeRenderWorker[]
   jobs                Job[]
 
-  plan          Plan      @default(FREE)
-  planExpiresAt DateTime?
-  aiRuns        AiRun[]
+  plan                    Plan      @default(FREE)
+  planExpiresAt           DateTime?
+  dodoCustomerId          String?   @unique
+  dodoSubscriptionId      String?   @unique
+  dodoSubscriptionStatus  String?
+  cancelAtNextBillingDate Boolean   @default(false)
+  aiRuns                  AiRun[]
 
   autoAnalyseResume Boolean @default(false)
 
   verifyOtps VerifyOtp?
+}
+
+model BillingWebhookEvent {
+  id          Int      @id @default(autoincrement())
+  webhookId   String   @unique
+  eventType   String
+  processedAt DateTime @default(now())
 }
 
 model AiRun {

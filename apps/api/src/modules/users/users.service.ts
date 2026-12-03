@@ -26,6 +26,9 @@ export class UsersService {
       createdAt: user.createdAt,
       plan: getEffectivePlan(user),
       planExpiresAt: user.planExpiresAt?.toISOString() ?? null,
+      hasBillingAccount: Boolean(user.dodoCustomerId),
+      subscriptionStatus: user.dodoSubscriptionStatus,
+      cancelAtNextBillingDate: user.cancelAtNextBillingDate,
       autoAnalyseResume: user.autoAnalyseResume,
       verified,
     };

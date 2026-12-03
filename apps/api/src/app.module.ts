@@ -17,6 +17,7 @@ import { AppService } from './app.service';
 import appConfig from './config/app.config';
 import { AppConfigModule } from './config/config.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { ResumeModule } from './modules/resumes/resumes.module';
 import { UsersModule } from './modules/users/users.module';
@@ -38,6 +39,7 @@ import { UsersModule } from './modules/users/users.module';
     StorageModule,
     EmailModule,
     AuthModule,
+    BillingModule,
     UsersModule,
     ResumeModule,
     JobsModule,

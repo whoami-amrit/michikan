@@ -1,48 +1,179 @@
-import { useState } from 'react';
+import {
+  CrownIcon,
+  ExternalLinkIcon,
+  PauseCircleIcon,
+  TriangleAlertIcon,
+} from '@hugeicons/core-free-icons';
+import { Plan } from 'db';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { IAiUsageResponse, IUserResponse } from 'shared';
 import useSWR, { mutate } from 'swr';
 
 import AppHeader from '@/components/app-header';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
+import { openBillingPortal, startProCheckout } from '@/lib/billing';
 import { useUserContext } from '@/lib/contexts/user/hook';
 import { api, CURRENT_USER_KEY, getErrorToastContent } from '@/lib/utils';
 
+const AI_USAGE_KEY = '/users/me/ai-usage';
+const CHECKOUT_POLL_INTERVAL_MS = 2000;
+const MAX_CHECKOUT_POLL_ATTEMPTS = 10;
+
 const formatDateTime = (iso: string) => new Date(iso).toLocaleString();
+
+const getPlanDescription = (user: IUserResponse) => {
+  if (user.plan !== Plan.PRO) {
+    return 'Upgrade to Pro ($5/mo) for 100 daily AI runs.';
+  }
+
+  if (user.subscriptionStatus === 'past_due') {
+    return 'Pro plan ($5/mo) — 100 daily AI runs.';
+  }
+
+  if (user.cancelAtNextBillingDate && user.planExpiresAt) {
+    return `Cancels on ${formatDateTime(user.planExpiresAt)}. You keep Pro access until then.`;
+  }
+
+  if (user.planExpiresAt) {
+    return `Pro until ${formatDateTime(user.planExpiresAt)}.`;
+  }
+
+  return 'Pro plan ($5/mo) — 100 daily AI runs.';
+};
+
+const hasPlanStatusAlert = (user: IUserResponse) =>
+  (user.plan === Plan.FREE &&
+    (user.subscriptionStatus === 'on_hold' || user.subscriptionStatus === 'paused')) ||
+  (user.plan === Plan.PRO && user.subscriptionStatus === 'past_due');
+
+function PlanStatusAlert({ user }: { user: IUserResponse }) {
+  if (user.plan === Plan.FREE && user.subscriptionStatus === 'on_hold') {
+    return (
+      <Alert variant="warning">
+        <Icon icon={TriangleAlertIcon} />
+        <AlertTitle>Subscription on hold</AlertTitle>
+        <AlertDescription>
+          Your latest payment could not be processed. Update your payment method in Manage billing
+          to restore Pro access.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  if (user.plan === Plan.FREE && user.subscriptionStatus === 'paused') {
+    return (
+      <Alert>
+        <Icon icon={PauseCircleIcon} />
+        <AlertTitle>Subscription paused</AlertTitle>
+        <AlertDescription>
+          Your Pro subscription is paused. You can resume it anytime in Manage billing.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  if (user.plan === Plan.PRO && user.subscriptionStatus === 'past_due') {
+    return (
+      <Alert variant="warning">
+        <Icon icon={TriangleAlertIcon} />
+        <AlertTitle>Payment past due</AlertTitle>
+        <AlertDescription>
+          {user.planExpiresAt
+            ? `Your payment is past due. Update your payment method in Manage billing before ${formatDateTime(user.planExpiresAt)} to keep Pro access.`
+            : 'Your payment is past due. Update your payment method in Manage billing to keep Pro access.'}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  return null;
+}
+
+const runBillingAction = async (
+  action: () => Promise<void>,
+  setLoading: (loading: boolean) => void,
+) => {
+  setLoading(true);
+
+  try {
+    await action();
+  } catch (error) {
+    toast.add({ type: 'error', ...getErrorToastContent(error) });
+  } finally {
+    setLoading(false);
+  }
+};
 
 function PlanCard() {
   const user = useUserContext();
+  const [isStartingCheckout, setIsStartingCheckout] = useState(false);
+  const [isOpeningPortal, setIsOpeningPortal] = useState(false);
 
   if (!user) {
     return null;
   }
 
+  const showAlert = hasPlanStatusAlert(user);
+  const showActions = user.plan === Plan.FREE || user.hasBillingAccount;
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          Plan <Badge variant={user.plan === 'PRO' ? 'default' : 'secondary'}>{user.plan}</Badge>
+          Plan <Badge variant={user.plan === Plan.PRO ? 'default' : 'secondary'}>{user.plan}</Badge>
         </CardTitle>
-        <CardDescription>
-          {user.plan === 'PRO'
-            ? user.planExpiresAt
-              ? `Pro until ${formatDateTime(user.planExpiresAt)}.`
-              : 'Pro, with no expiry.'
-            : 'Free plan.'}
-        </CardDescription>
+        <CardDescription>{getPlanDescription(user)}</CardDescription>
       </CardHeader>
+      {(showAlert || showActions) && (
+        <CardContent className="flex flex-col gap-4">
+          <PlanStatusAlert user={user} />
+          {showActions && (
+            <div className="flex flex-wrap items-center gap-2">
+              {user.plan === Plan.FREE && (
+                <Button
+                  disabled={isStartingCheckout || isOpeningPortal}
+                  onClick={() => void runBillingAction(startProCheckout, setIsStartingCheckout)}
+                >
+                  {isStartingCheckout ? <Spinner className="size-4" /> : <Icon icon={CrownIcon} />}
+                  Upgrade to Pro ($5/mo)
+                </Button>
+              )}
+              {user.hasBillingAccount && (
+                <Button
+                  variant="outline"
+                  disabled={isStartingCheckout || isOpeningPortal}
+                  onClick={() => void runBillingAction(openBillingPortal, setIsOpeningPortal)}
+                >
+                  {isOpeningPortal ? (
+                    <Spinner className="size-4" />
+                  ) : (
+                    <Icon icon={ExternalLinkIcon} />
+                  )}
+                  Manage billing
+                </Button>
+              )}
+            </div>
+          )}
+        </CardContent>
+      )}
     </Card>
   );
 }
 
 function UsageCard() {
-  const { data: usage, isLoading } = useSWR<IAiUsageResponse>('/users/me/ai-usage', {
-    fetcher: () => api.get('/users/me/ai-usage').json<IAiUsageResponse>(),
+  const { data: usage, isLoading } = useSWR<IAiUsageResponse>(AI_USAGE_KEY, {
+    fetcher: () => api.get(AI_USAGE_KEY).json<IAiUsageResponse>(),
   });
 
   return (
@@ -120,11 +251,94 @@ function SettingsCard() {
 
 export default function UserPage() {
   const crumbs = useBreadcrumbs([{ label: 'Account' }]);
+  const user = useUserContext();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [pollTimedOut, setPollTimedOut] = useState(false);
+  const handledOutcomeRef = useRef(false);
+
+  const isCheckoutReturn = searchParams.get('checkout') === 'return';
+  const checkoutStatus = searchParams.get('status');
+  const isFailedOrExpired = checkoutStatus === 'failed' || checkoutStatus === 'expired';
+  const isConfirmingCheckout =
+    isCheckoutReturn && !isFailedOrExpired && user?.plan !== Plan.PRO && !pollTimedOut;
+
+  useEffect(() => {
+    if (!isCheckoutReturn) {
+      handledOutcomeRef.current = false;
+      return;
+    }
+
+    if (handledOutcomeRef.current) {
+      return;
+    }
+
+    if (isFailedOrExpired) {
+      handledOutcomeRef.current = true;
+      setSearchParams({}, { replace: true });
+      toast.add({
+        type: 'error',
+        title: checkoutStatus === 'expired' ? 'Checkout expired' : 'Payment failed',
+        description:
+          checkoutStatus === 'expired'
+            ? 'Your checkout session expired. Please try upgrading again.'
+            : 'Your payment could not be completed. Please try again.',
+      });
+      return;
+    }
+
+    if (user?.plan === Plan.PRO) {
+      handledOutcomeRef.current = true;
+      setSearchParams({}, { replace: true });
+      void mutate(AI_USAGE_KEY);
+      toast.add({
+        type: 'success',
+        title: 'Welcome to Pro!',
+        description: 'Your Pro subscription is now active.',
+      });
+    }
+  }, [checkoutStatus, isCheckoutReturn, isFailedOrExpired, setSearchParams, user?.plan]);
+
+  useEffect(() => {
+    if (!isConfirmingCheckout) {
+      return;
+    }
+
+    let attempts = 0;
+
+    const intervalId = window.setInterval(() => {
+      attempts += 1;
+      void mutate(CURRENT_USER_KEY);
+      void mutate(AI_USAGE_KEY);
+
+      if (attempts >= MAX_CHECKOUT_POLL_ATTEMPTS) {
+        window.clearInterval(intervalId);
+        setPollTimedOut(true);
+        setSearchParams({}, { replace: true });
+        toast.add({
+          type: 'info',
+          title: 'Payment confirmation pending',
+          description:
+            'Your subscription may take a moment to activate. Refresh the page shortly to check your plan.',
+        });
+      }
+    }, CHECKOUT_POLL_INTERVAL_MS);
+
+    return () => window.clearInterval(intervalId);
+  }, [isConfirmingCheckout, setSearchParams]);
 
   return (
     <div className="flex w-full flex-col items-center">
       <AppHeader crumbs={crumbs} />
       <div className="flex w-full max-w-2xl grow flex-col gap-6 px-6 pb-8 lg:px-0">
+        {isConfirmingCheckout && (
+          <Alert>
+            <Spinner className="size-4" />
+            <AlertTitle>Confirming your subscription...</AlertTitle>
+            <AlertDescription>
+              Waiting for payment confirmation. This usually takes a few seconds.
+            </AlertDescription>
+          </Alert>
+        )}
         <PlanCard />
         <UsageCard />
         <SettingsCard />
