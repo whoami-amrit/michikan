@@ -113,3 +113,6 @@ skills-lock.json
 .clinerules
 .github/copilot-instructions.md
 docs/
+.impeccable/
+PRODUCT.md
+.agent/
