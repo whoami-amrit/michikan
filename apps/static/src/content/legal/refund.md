@@ -25,7 +25,7 @@ When you cancel:
 - **Access through period end:** You keep full Pro access (100 AI runs per UTC day) until the end of your current paid billing period.
 - **No data loss:** Once your paid period ends, your account reverts to the **Free** plan. Your resumes, rendered PDFs, and job application tracker records remain intact.
 
-If you have trouble accessing the billing portal, email [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me) and we will help cancel your subscription.
+If you have trouble accessing the billing portal, email [support@michikan.dev](mailto:support@michikan.dev) and we will help cancel your subscription.
 
 ## 3. Refund Eligibility
 
@@ -43,7 +43,7 @@ Requests submitted after 7 days from the payment date are generally not eligible
 
 To request a refund within 7 days of your charge:
 
-- Email **[amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me)** from your Michikan account email with your receipt or invoice ID and a brief explanation of the issue, **or**
+- Email **[support@michikan.dev](mailto:support@michikan.dev)** from your Michikan account email with your receipt or invoice ID and a brief explanation of the issue, **or**
 - Reach out to Dodo Payments support as our Merchant of Record.
 
 We aim to respond to all billing and refund inquiries within **2 business days**.
@@ -56,12 +56,12 @@ We aim to respond to all billing and refund inquiries within **2 business days**
 ## 6. Failed Payments and Disputes
 
 - If a recurring renewal payment fails, Dodo Payments may retry the charge and your subscription may temporarily enter a past-due or on-hold state before reverting to Free.
-- Before opening a chargeback or payment dispute with your bank, please email [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me)—we can almost always resolve billing issues much faster directly. If a dispute is opened, Pro access is suspended while the dispute is under review.
+- Before opening a chargeback or payment dispute with your bank, please email [support@michikan.dev](mailto:support@michikan.dev)—we can almost always resolve billing issues much faster directly. If a dispute is opened, Pro access is suspended while the dispute is under review.
 
 ## 7. Contact
 
 For billing, cancellation, or refund questions:
 
 **Amrit Kashyap (Michikan)**
-Email: [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me)
+Email: [support@michikan.dev](mailto:support@michikan.dev)
 Website: [https://www.michikan.dev](https://www.michikan.dev)

@@ -206,7 +206,7 @@ export const VerifyEmailPage = () => {
                 <div className="text-sm text-muted-foreground">
                   Having trouble signing in?{' '}
                   <a
-                    href="#"
+                    href="mailto:support@michikan.dev"
                     className="underline underline-offset-4 transition-colors hover:text-primary"
                   >
                     Contact support

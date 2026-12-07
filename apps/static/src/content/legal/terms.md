@@ -32,7 +32,7 @@ To use the application, you must register with an accurate name and email addres
 
 - Keeping your password and active sessions secure.
 - All activity that occurs under your account.
-- Promptly notifying us at [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me) if you suspect unauthorized access to your account.
+- Promptly notifying us at [support@michikan.dev](mailto:support@michikan.dev) if you suspect unauthorized access to your account.
 
 You may not share a single account across multiple individuals or create multiple free accounts to bypass plan allowances.
 
@@ -90,7 +90,7 @@ If you clone, modify, or self-host the Michikan codebase yourself, your use of t
 
 ## 10. Suspension and Termination
 
-You may stop using the Service at any time. To request permanent account deletion, email [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me) from your registered email address (see our [Privacy Policy](/privacy) for deletion timelines). If you have an active Pro subscription, please cancel it in your billing portal before deleting your account.
+You may stop using the Service at any time. To request permanent account deletion, email [support@michikan.dev](mailto:support@michikan.dev) from your registered email address (see our [Privacy Policy](/privacy) for deletion timelines). If you have an active Pro subscription, please cancel it in your billing portal before deleting your account.
 
 We may suspend or terminate your access if you materially breach these Terms, engage in fraud or chargeback abuse, or if we are required to do so by law. If we ever discontinue the hosted Service permanently, we will give active users reasonable advance notice so you can export your data, and prorate or refund any unused prepaid subscription time where applicable.
 
@@ -117,7 +117,7 @@ To the extent permitted by law, you agree to indemnify and hold harmless Amrit K
 
 These Terms are governed by and construed in accordance with the **laws of India**, without regard to conflict-of-law principles. Subject to any mandatory consumer protection laws that allow you to bring claims in your local jurisdiction, any dispute arising out of or relating to these Terms or the Service will be subject to the exclusive jurisdiction of the **competent courts in India**.
 
-Before filing a formal claim, please email [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me) with a brief description of the issue—most problems can be resolved quickly and directly.
+Before filing a formal claim, please email [support@michikan.dev](mailto:support@michikan.dev) with a brief description of the issue—most problems can be resolved quickly and directly.
 
 ## 15. Changes to These Terms
 
@@ -128,5 +128,5 @@ We may update these Terms from time to time. When we do, we will update the "Las
 Questions about these Terms can be sent to:
 
 **Amrit Kashyap (Michikan)**
-Email: [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me)
+Email: [support@michikan.dev](mailto:support@michikan.dev)
 Website: [https://www.michikan.dev](https://www.michikan.dev)

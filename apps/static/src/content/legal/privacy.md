@@ -9,7 +9,7 @@ lastUpdated: 2026-12-03
 
 This Privacy Policy explains how **Amrit Kashyap**, operating **Michikan** ("Michikan", "we", "us", or "our") from India, handles personal information when you visit [www.michikan.dev](https://www.michikan.dev) or use the hosted application at [app.michikan.dev](https://app.michikan.dev) (together, the "Service").
 
-If you have questions or want to exercise any privacy right, contact us at [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me).
+If you have questions or want to exercise any privacy right, contact us at [support@michikan.dev](mailto:support@michikan.dev).
 
 ## 2. Data We Collect and Why
 
@@ -103,13 +103,13 @@ Depending on where you live—including under **India's Digital Personal Data Pr
 
 ### How to Request Account Deletion or a Data Export
 
-Because self-serve account deletion is not yet available in the app, email **[amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me)** from the email address registered to your Michikan account with the subject **"Account Deletion Request"** or **"Data Export Request"**.
+Because self-serve account deletion is not yet available in the app, email **[support@michikan.dev](mailto:support@michikan.dev)** from the email address registered to your Michikan account with the subject **"Account Deletion Request"** or **"Data Export Request"**.
 
 We will verify your request and fulfill it within **30 days**. Note that billing and tax records processed by Dodo Payments may be retained as required by law, and encrypted backups cycle out automatically.
 
 ## 11. Children's Privacy
 
-The Service is not directed to children under **16 years of age**, and we do not knowingly collect personal data from anyone under 16. Users who are under the age of legal majority in their jurisdiction (including users under 18 in India) must have parental or legal guardian consent to use the Service. If you believe a child has provided personal data to us without required consent, email [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me) and we will promptly delete it.
+The Service is not directed to children under **16 years of age**, and we do not knowingly collect personal data from anyone under 16. Users who are under the age of legal majority in their jurisdiction (including users under 18 in India) must have parental or legal guardian consent to use the Service. If you believe a child has provided personal data to us without required consent, email [support@michikan.dev](mailto:support@michikan.dev) and we will promptly delete it.
 
 ## 12. Changes to This Policy
 
@@ -120,5 +120,5 @@ We may update this Privacy Policy as Michikan evolves. We will update the "Last 
 For privacy questions, data-export requests, deletion requests, or grievance inquiries:
 
 **Amrit Kashyap (Michikan)**
-Email: [amrit.kashyap@proton.me](mailto:amrit.kashyap@proton.me)
+Email: [support@michikan.dev](mailto:support@michikan.dev)
 Website: [https://www.michikan.dev](https://www.michikan.dev)

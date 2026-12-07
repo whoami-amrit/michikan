@@ -66,4 +66,4 @@ On the **Free** plan, you get unlimited resumes, unlimited LaTeX PDF downloads, 
 
 Everything described above is live today. On **December 1**, Michikan officially hits **v1.0**.
 
-If you want to try the new analysis workflow before then, [create a free account](https://app.michikan.dev/signup) or [inspect the code on GitHub](https://github.com/whoami-amrit/michikan). If you run out of free AI runs before v1.0 checkout goes live and want early Pro access, [send me an email](mailto:amrit.kashyap@proton.me?subject=Michikan%20Pro%20Early%20Access) and I will get you set up.
+If you want to try the new analysis workflow before then, [create a free account](https://app.michikan.dev/signup) or [inspect the code on GitHub](https://github.com/whoami-amrit/michikan). If you run out of free AI runs before v1.0 checkout goes live and want early Pro access, [send me an email](mailto:support@michikan.dev?subject=Michikan%20Pro%20Early%20Access) and I will get you set up.
