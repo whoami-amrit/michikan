@@ -1,4 +1,4 @@
-import type { ICreateResumeDtoInput, IDraftResumeJson } from 'shared';
+import type { ICreateResumeDto, ICreateResumeDtoInput, IDraftResumeJson } from 'shared';
 
 export const DEFAULT_RESUME_NAME = 'Untitled';
 export const SUMMARY_MAX_LENGTH = 1000;
@@ -15,6 +15,8 @@ export interface IResumeFormHandle {
   setSummary: (nextSummary: string) => void;
   getValues: () => ICreateResumeDtoInput;
   getActiveTab: () => string;
+  isDirty: () => boolean;
+  validateAndGetValues: () => Promise<ICreateResumeDto | null>;
 }
 
 export const getBlankResumeFormValues = (): ICreateResumeDtoInput => ({

@@ -1,275 +1,122 @@
 ---
-import { getCollection } from "astro:content";
-import AnalysisReportPreview from "@/components/site/analysis-report-preview.astro";
-import FeatureSection from "@/components/site/feature-section.astro";
+import TopographyBackdrop from "@/components/site/topography-backdrop.astro";
 import Navbar from "@/components/site/navbar.astro";
-import ResumeBuilderPreview from "@/components/site/resume-builder-preview.astro";
-import TrackerPreview from "@/components/site/tracker-preview.astro";
-import { Badge } from "@/components/ui/badge";
+import { ExternalLinkIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import Layout from "../layouts/Layout.astro";
-import { Check, Sparkles } from "lucide-react";
 
-const latestPosts = (await getCollection("blog", ({ data }) => !data.draft))
-  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
-  .slice(0, 3);
-
-const freeFeatures = [
-  "Unlimited structured resumes and LaTeX PDF exports",
-  "Unlimited live linting in the editor as you type",
-  "10 lifetime AI runs (shared across resume analysis and resume import)",
-  "Optional automatic resume analysis on save (off by default in Account settings)",
-  "Full job application tracker with linked resumes",
-];
-
-const proFeatures = [
-  "Everything in Free",
-  "100 AI runs per UTC day (shared across resume analysis and resume import)",
-  "Automatic resume analysis on save enabled by default (toggleable anytime)",
-  "Self-serve billing portal to manage or cancel anytime",
-];
+const appUrl =
+  import.meta.env.PUBLIC_APP_URL ??
+  (import.meta.env.DEV ? "http://localhost:5173" : "https://app.michikan.dev");
+const displayHost = new URL(appUrl).host;
 ---
 
 <Layout
-  title="Michikan | Build, audit, and track your job search"
-  description="Build ATS-friendly LaTeX resumes, catch weak bullets with live linting and 0-100 AI analysis, and track every application in one place."
+  title="Michikan | Build ATS LaTeX resumes with live linting"
+  description="Build ATS-friendly LaTeX resumes, catch weak bullets instantly with deterministic linting, and export clean PDFs directly in your browser."
 >
+  <TopographyBackdrop />
   <Navbar />
-  <main>
+  <main class="relative z-10 flex-1">
     <section
       id="hero"
-      class="mx-auto flex min-h-[70vh] w-full max-w-6xl grow flex-col items-start justify-center gap-8 px-6 py-16"
+      class="mx-auto flex w-full max-w-6xl flex-col items-start gap-6 px-6 pt-10 pb-8 md:pt-14 md:pb-10"
     >
       <div class="space-y-4">
-        <a
-          href="/blog/how-michikan-analyses-your-resume/"
-          class="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <Sparkles className="size-3.5 text-primary" />
-          <span>0-100 AI Resume Analysis</span>
-          <span class="text-muted-foreground">Read the guide</span>
-        </a>
-        <p class="text-sm font-medium text-primary">
-          Resume builder, wording audit, and job tracker
-        </p>
         <h1
-          class="font-heading text-4xl leading-tight font-semibold tracking-tight md:text-6xl"
+          class="max-w-3xl font-heading text-4xl leading-tight font-semibold tracking-tight md:text-5xl"
         >
-          Build, audit, and track your job search in one place.
+          Build ATS LaTeX resumes and catch weak bullets instantly.
         </h1>
-        <p class="max-w-3xl text-lg text-muted-foreground">
-          Write structured resumes that compile cleanly to LaTeX PDFs, catch
-          weak phrasing with live rules and a 0-100 AI score, and link every
-          submitted version to the roles you track.
+        <p class="max-w-2xl text-base text-muted-foreground md:text-lg">
+          Write structured sections that compile to clean single-column LaTeX
+          PDFs while live rules flag weak phrasing and formatting mistakes as
+          you type.
         </p>
       </div>
-      <div class="flex flex-wrap gap-3">
-        <a href="https://app.michikan.dev/signup"
-          ><Button size="lg">Get Started</Button></a
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="#try-workspace"
+          ><Button size="lg">Try Resume Builder</Button></a
         >
-        <a href="/blog/how-michikan-analyses-your-resume/">
-          <Button variant="outline" size="lg">How resume analysis works</Button>
-        </a>
+        <a href={`${appUrl}/login`}
+          ><Button variant="outline" size="lg">Log in</Button></a
+        >
       </div>
     </section>
 
-    <Separator className="mx-auto max-w-6xl" />
-
-    <FeatureSection
-      id="features"
-      label="Resume Builder"
-      title="LaTeX precision with live checks as you write."
-      description="Fill out a guided six-tab form instead of wrestling with Overleaf compile errors. Michikan checks formatting habits locally while you type and renders a clean, ATS-parseable PDF in the background."
-      bullets={[
-        "Structured sections for Personal Info, Skills, Experience, Education, Projects, and Summary.",
-        "Live in-editor linter flags pronouns, trailing periods, banned verbs, and oversized bullets without spending AI runs.",
-        "Automatic chronological sorting for experience and education inside an opinionated single-column LaTeX layout.",
-      ]}
+    <section
+      id="try-workspace"
+      class="mx-auto mb-16 flex h-[calc(100vh-4rem-1px-12px)] w-full max-w-6xl scroll-mt-20 flex-col px-0 md:px-6"
     >
-      <ResumeBuilderPreview />
-    </FeatureSection>
-
-    <FeatureSection
-      id="analysis"
-      reverse={true}
-      label="Resume Analysis"
-      title="A 0-100 score built on concrete fixes, not vague rewrites."
-      description="Run an analysis whenever you want feedback, or turn on automatic runs after saves. Michikan pairs deterministic rules with a focused AI audit of your bullet wording and returns short fixes tied to exact lines."
-      bullets={[
-        "Flags missing outcomes, vague claims, weak ownership, tool-centric phrasing, and mismatched skills.",
-        "Filter findings by High, Medium, Low, or Quick fixes, then click any item to jump straight to that field and line.",
-        "Tracks stale reports after edits and keeps your resume out of AI model training.",
-      ]}
-    >
-      <AnalysisReportPreview />
-    </FeatureSection>
-
-    <FeatureSection
-      id="tracking"
-      label="Application Tracking"
-      title="Keep every application and submitted resume together."
-      description="Replace scattered spreadsheets with a pipeline that remembers which resume you sent to each company, alongside job descriptions and interview notes."
-      bullets={[
-        "Track roles across Not Applied, Applied, Shortlisted, Interviews, Accepted, and Rejected.",
-        "Link the exact resume submitted to each job and sort both tables by name, status, or last interaction.",
-        "Store apply links, sources, full job descriptions, and interview logs in one record.",
-      ]}
-    >
-      <TrackerPreview />
-    </FeatureSection>
-
-    <Separator className="mx-auto max-w-6xl" />
-
-    <section id="plans" class="mx-auto w-full max-w-6xl px-6 py-16">
       <div
-        class="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end"
+        class="flex min-h-0 flex-1 flex-col overflow-hidden border-y border-border bg-card md:rounded-4xl md:border-0 md:shadow-md md:ring-1 md:ring-foreground/5 dark:md:ring-foreground/10"
       >
-        <div class="space-y-2">
-          <Badge variant="secondary">Plans &amp; Open Source</Badge>
-          <h2
-            class="font-heading text-2xl font-semibold tracking-tight md:text-3xl"
-          >
-            Start free, upgrade when you need daily runs.
-          </h2>
-          <p class="max-w-2xl text-muted-foreground">
-            Resume editing, PDF downloads, live editor linting, and job tracking
-            are free. AI runs (shared across resume analysis and resume import)
-            use a simple allowance, and the full codebase is open source on
-            GitHub.
-          </p>
-        </div>
-        <a
-          target="_blank"
-          rel="noopener noreferrer"
-          href="https://github.com/whoami-amrit/michikan"
+        <div
+          class="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-2.5"
         >
-          <Button variant="outline">Inspect or self-host on GitHub</Button>
-        </a>
-      </div>
-
-      <div class="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <div class="flex items-center justify-between gap-2">
-              <CardTitle>Free</CardTitle>
-              <span class="font-heading text-2xl font-semibold">$0</span>
-            </div>
-            <CardDescription>
-              Everything needed to build resumes, check rules live, and track
-              applications.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul class="space-y-2 text-sm text-muted-foreground">
-              {
-                freeFeatures.map((item) => (
-                  <li class="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0 text-primary" />
-                    <span>{item}</span>
-                  </li>
-                ))
-              }
-            </ul>
-          </CardContent>
-          <CardFooter>
-            <a href="https://app.michikan.dev/signup">
-              <Button>Get Started</Button>
-            </a>
-          </CardFooter>
-        </Card>
-
-        <Card className="border-primary/40">
-          <CardHeader>
-            <div class="flex items-center justify-between gap-2">
-              <CardTitle>Pro</CardTitle>
-              <span class="font-heading text-2xl font-semibold">
-                $5 USD<span class="text-sm font-normal text-muted-foreground"
-                  >/month</span
-                >
-              </span>
-            </div>
-            <CardDescription>
-              Built for active job searches with heavy resume iteration.
-              Recurring monthly billing, $5 USD/month (plus applicable taxes).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul class="space-y-2 text-sm text-muted-foreground">
-              {
-                proFeatures.map((item) => (
-                  <li class="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0 text-primary" />
-                    <span>{item}</span>
-                  </li>
-                ))
-              }
-            </ul>
-          </CardContent>
-          <CardFooter className="flex flex-wrap gap-3">
-            <a href="https://app.michikan.dev/user">
-              <Button>Upgrade in App</Button>
-            </a>
-            <a href="https://app.michikan.dev/signup">
-              <Button variant="ghost">Start Free</Button>
-            </a>
-          </CardFooter>
-        </Card>
+          <div class="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+            <span class="size-2.5 rounded-full bg-muted-foreground/30"></span>
+            <span class="size-2.5 rounded-full bg-muted-foreground/30"></span>
+            <span class="size-2.5 rounded-full bg-muted-foreground/30"></span>
+          </div>
+          <div
+            class="min-w-0 truncate rounded-full border border-border/70 bg-background/70 px-3 py-1 text-xs text-muted-foreground"
+          >
+            {displayHost}/try
+          </div>
+          <a
+            href={`${appUrl}/try`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open full screen"
+            class="inline-flex shrink-0 items-center justify-end gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <Icon icon={ExternalLinkIcon} className="size-3.5" />
+          </a>
+        </div>
+        <iframe
+          id="michikan-try-frame"
+          src={`${appUrl}/try`}
+          data-base-src={`${appUrl}/try`}
+          title="Michikan Resume Builder"
+          class="min-h-0 w-full flex-1 border-0 bg-background"></iframe>
       </div>
     </section>
 
-    <Separator className="mx-auto max-w-6xl" />
+    <script is:inline>
+      const tryFrame = document.getElementById("michikan-try-frame");
+      if (tryFrame instanceof HTMLIFrameElement) {
+        const baseSrc = tryFrame.dataset.baseSrc;
+        if (baseSrc) {
+          const targetOrigin = new URL(baseSrc).origin;
+          const getResolvedTheme = () =>
+            document.documentElement.classList.contains("dark")
+              ? "dark"
+              : "light";
+          const postTheme = () => {
+            if (tryFrame.contentWindow) {
+              tryFrame.contentWindow.postMessage(
+                { type: "michikan-theme", theme: getResolvedTheme() },
+                targetOrigin,
+              );
+            }
+          };
 
-    <section class="mx-auto w-full max-w-6xl px-6 py-16">
-      <div class="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <h2
-            class="font-heading text-2xl font-semibold tracking-tight md:text-3xl"
-          >
-            From the blog
-          </h2>
-          <p class="text-muted-foreground">
-            Notes on resume analysis, structured editing, and job tracking.
-          </p>
-        </div>
-        <a href="/blog"
-          ><Button variant="ghost" size="sm">View all posts</Button></a
-        >
-      </div>
-      <div class="grid gap-4 md:grid-cols-3">
-        {
-          latestPosts.map((post) => (
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>{post.data.title}</CardTitle>
-                <CardDescription>{post.data.description}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p class="text-xs text-muted-foreground">
-                  {post.data.date.toLocaleDateString("en-US", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </p>
-              </CardContent>
-              <CardFooter>
-                <a href={`/blog/${post.id}/`}>
-                  <Button variant="secondary">Read post</Button>
-                </a>
-              </CardFooter>
-            </Card>
-          ))
+          const initialSrc = `${baseSrc}?theme=${getResolvedTheme()}`;
+          if (tryFrame.src !== initialSrc) {
+            tryFrame.src = initialSrc;
+          }
+
+          tryFrame.addEventListener("load", postTheme);
+
+          const themeObserver = new MutationObserver(postTheme);
+          themeObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["class"],
+          });
         }
-      </div>
-    </section>
+      }
+    </script>
   </main>
 </Layout>

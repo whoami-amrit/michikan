@@ -1,0 +1,891 @@
+---
+interface Props {
+  class?: string;
+}
+
+const { class: className = "" } = Astro.props;
+---
+
+<div
+  aria-hidden="true"
+  data-topography-backdrop
+  class:list={[
+    "pointer-events-none fixed inset-0 z-0 overflow-hidden select-none",
+    className,
+  ]}
+>
+  <canvas
+    data-topography-canvas
+    class="block h-full w-full opacity-0 transition-opacity duration-700 ease-out"
+  ></canvas>
+  <div class="topography-readability-veil absolute inset-0"></div>
+</div>
+
+<style>
+  /* Soft readability veil behind the hero headline and CTA controls */
+  .topography-readability-veil {
+    background: radial-gradient(
+      ellipse 54% 38% at 28% 20%,
+      color-mix(in oklch, var(--background) 86%, transparent) 0%,
+      color-mix(in oklch, var(--background) 44%, transparent) 58%,
+      transparent 100%
+    );
+  }
+
+  @media (max-width: 767px) {
+    .topography-readability-veil {
+      background:
+        linear-gradient(
+          to bottom,
+          color-mix(in oklch, var(--background) 78%, transparent) 0%,
+          color-mix(in oklch, var(--background) 62%, transparent) 44%,
+          transparent 66%
+        ),
+        radial-gradient(
+          ellipse 98% 42% at 45% 24%,
+          color-mix(in oklch, var(--background) 76%, transparent) 0%,
+          transparent 100%
+        );
+    }
+  }
+</style>
+
+<script>
+  interface RGB {
+    r: number;
+    g: number;
+    b: number;
+  }
+
+  interface TopoPalette {
+    isDark: boolean;
+    bg: RGB;
+    muted: RGB;
+    accent: RGB;
+    peak: RGB;
+  }
+
+  const VERTEX_SHADER_SRC = `#version 300 es
+precision highp float;
+
+in vec2 aGrid;
+
+uniform mat4 uViewProj;
+uniform float uTime;
+uniform float uScrollZ;
+uniform vec2 uWorldSpan;
+uniform vec2 uWorldZRange;
+
+out float vElev;
+out vec3 vNormal;
+out vec3 vWorldPos;
+out vec2 vGridUv;
+
+// 2D Simplex Noise (Ashima / Gustavson)
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec3 permute(vec3 x) { return mod289(((x * 34.0) + 1.0) * x); }
+
+float snoise(vec2 v) {
+  const vec4 C = vec4(
+    0.211324865405187,
+    0.366025403784439,
+    -0.577350269189626,
+    0.024390243902439
+  );
+  vec2 i = floor(v + dot(v, C.yy));
+  vec2 x0 = v - i + dot(i, C.xx);
+  vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec4 x12 = x0.xyxy + C.xxzz;
+  x12.xy -= i1;
+
+  i = mod289(i);
+  vec3 p = permute(
+    permute(i.y + vec3(0.0, i1.y, 1.0)) +
+    i.x + vec3(0.0, i1.x, 1.0)
+  );
+
+  vec3 m = max(
+    0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)),
+    0.0
+  );
+  m = m * m;
+  m = m * m;
+
+  vec3 x = 2.0 * fract(p * C.www) - 1.0;
+  vec3 h = abs(x) - 0.5;
+  vec3 ox = floor(x + 0.5);
+  vec3 a0 = x - ox;
+
+  m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+
+  vec3 g;
+  g.x = a0.x * x0.x + h.x * x0.y;
+  g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+  return 130.0 * dot(m, g);
+}
+
+float smoothAbs(float x, float k) {
+  return sqrt(x * x + k);
+}
+
+float terrainHeight(vec2 worldXZ, float t) {
+  // Continuous aerial glide + gentle organic lateral drift
+  vec2 drift = vec2(t * 0.14, -t * 0.34 - uScrollZ);
+  vec2 p = worldXZ * 0.118 + drift;
+
+  // Slow domain warp so ridges breathe and reshape organically as they travel
+  float morph = t * 0.095;
+  vec2 warp = vec2(
+    snoise(p * 0.52 + vec2(3.1, morph)),
+    snoise(p * 0.52 + vec2(-2.7 - morph * 0.85, 5.4))
+  ) * 0.58;
+
+  vec2 q = p + warp;
+
+  // Smooth multi-octave topographic relief combining broad massifs with sweeping ridges
+  float n1 = snoise(q * 0.82);
+  float n2 = snoise(q * 1.62 + vec2(4.2, -3.1 + morph * 0.45));
+  float n3 = snoise(q * 2.95 + vec2(-6.4, 2.8 - morph * 0.6));
+
+  float fbm = n1 * 0.66 + n2 * 0.26 + n3 * 0.08;
+
+  // Smooth-crested ridged multifractal (C-infinity smoothAbs avoids faceted triangle creases)
+  float ridge1 = 1.0 - smoothAbs(snoise(q * 0.86 + vec2(-1.8, 2.3)), 0.045);
+  float ridge2 = 1.0 - smoothAbs(snoise(q * 1.72 + vec2(5.1, -4.6 + morph * 0.3)), 0.055);
+  float ridged = pow(max(ridge1, 0.0), 1.55) * 0.74 + pow(max(ridge2, 0.0), 1.65) * 0.26;
+
+  // Combine into an elevated relief in roughly [0.0, 3.1]
+  float h = (fbm * 0.54 + 0.46) * 1.62 + ridged * 1.48;
+
+  // Editorial framing: slightly calmer valley in upper-left hero copy zone,
+  // fuller sculpted ridges sweeping across the right and flanking margins
+  float rightAccent = smoothstep(-7.0, 8.5, worldXZ.x);
+  float depthLift = smoothstep(3.5, -10.5, worldXZ.y);
+  float compositionScale = mix(0.84, 1.18, rightAccent * 0.65 + depthLift * 0.35);
+
+  return max(0.0, h * compositionScale - 0.16);
+}
+
+void main() {
+  vGridUv = aGrid;
+
+  float wx = (aGrid.x - 0.5) * uWorldSpan.x;
+  float wz = mix(uWorldZRange.x, uWorldZRange.y, aGrid.y);
+
+  float h = terrainHeight(vec2(wx, wz), uTime);
+
+  // Analytical finite-difference normal for crisp hillshading & silhouette rim
+  float eps = 0.11;
+  float hx = terrainHeight(vec2(wx + eps, wz), uTime);
+  float hz = terrainHeight(vec2(wx, wz + eps), uTime);
+  vec3 normal = normalize(vec3(h - hx, eps, h - hz));
+
+  vElev = h;
+  vNormal = normal;
+  vWorldPos = vec3(wx, h, wz);
+
+  gl_Position = uViewProj * vec4(vWorldPos, 1.0);
+}
+`;
+
+  const FRAGMENT_SHADER_SRC = `#version 300 es
+precision highp float;
+
+in float vElev;
+in vec3 vNormal;
+in vec3 vWorldPos;
+in vec2 vGridUv;
+
+uniform vec3 uCameraPos;
+uniform vec3 uBgColor;
+uniform vec3 uMutedColor;
+uniform vec3 uAccentColor;
+uniform vec3 uPeakColor;
+uniform float uIsDark;
+
+out vec4 fragColor;
+
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(uCameraPos - vWorldPos);
+
+  // Soft directional key light + subtle fill for unmistakable 3D sculpted relief
+  vec3 lightDir = normalize(vec3(0.58, 0.78, 0.45));
+  float ndl = clamp(dot(N, lightDir), 0.0, 1.0);
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+
+  // Normalized elevation for color choreography
+  float elevNorm = smoothstep(0.15, 2.75, vElev);
+  float peakNorm = smoothstep(1.55, 2.95, vElev);
+
+  float shadeStrength = mix(0.065, 0.095, uIsDark);
+  vec3 slopeTint = mix(uMutedColor, uAccentColor, elevNorm * 0.42);
+  float shadeFactor = (ndl * 0.65 + elevNorm * 0.35) * shadeStrength;
+  vec3 surfaceCol = mix(uBgColor, slopeTint, shadeFactor);
+
+  float rimStrength = mix(0.08, 0.14, uIsDark) * (0.35 + 0.65 * elevNorm);
+  surfaceCol = mix(surfaceCol, mix(uMutedColor, uAccentColor, elevNorm * 0.65), rim * rimStrength);
+
+  // --- Screen-space anti-aliased 3D topographic iso-elevation contours ---
+  // Minor contour intervals
+  float minorInterval = 0.21;
+  float minorCoord = vElev / minorInterval;
+  float minorFw = max(fwidth(minorCoord), 0.0001);
+  float minorDist = abs(fract(minorCoord - 0.5) - 0.5) / minorFw;
+  float minorAA = 1.0 - smoothstep(0.28, 0.78, minorFw);
+  float minorLine = (1.0 - smoothstep(0.0, 1.18, minorDist)) * minorAA;
+
+  // Major index contours (every 4th elevation band, USGS / Swiss cartographic rhythm)
+  float majorInterval = minorInterval * 4.0;
+  float majorCoord = vElev / majorInterval;
+  float majorFw = max(fwidth(majorCoord), 0.0001);
+  float majorDist = abs(fract(majorCoord - 0.5) - 0.5) / majorFw;
+  float majorAA = 1.0 - smoothstep(0.24, 0.68, majorFw);
+  float majorLine = (1.0 - smoothstep(0.0, 1.48, majorDist)) * majorAA;
+
+  // Subtle world-space topographic survey grid (whisper-faint depth perspective cue)
+  vec2 gridCoord = vWorldPos.xz * 0.42;
+  vec2 gridFw = max(fwidth(gridCoord), vec2(0.0001));
+  vec2 gridDist = abs(fract(gridCoord - 0.5) - 0.5) / gridFw;
+  float gridAA = 1.0 - smoothstep(0.22, 0.65, max(gridFw.x, gridFw.y));
+  float gridLine = (1.0 - smoothstep(0.0, 1.05, min(gridDist.x, gridDist.y))) * gridAA;
+
+  // Blend survey grid delicately into low/mid slopes
+  float gridAlpha = gridLine * mix(0.04, 0.055, uIsDark) * (0.35 + 0.65 * ndl);
+  vec3 col = mix(surfaceCol, uMutedColor, gridAlpha);
+
+  vec3 minorCol = mix(uMutedColor, uAccentColor, smoothstep(0.32, 0.9, elevNorm) * 0.48);
+  float minorOpacity = mix(0.2, 0.25, uIsDark) * (0.52 + 0.48 * elevNorm) * (0.72 + 0.28 * ndl);
+  col = mix(col, minorCol, minorLine * minorOpacity);
+
+  vec3 majorCol = mix(uAccentColor, uPeakColor, peakNorm * 0.5);
+  float majorOpacity = mix(0.34, 0.5, uIsDark) * (0.48 + 0.52 * elevNorm) * (0.75 + 0.25 * ndl);
+  col = mix(col, majorCol, majorLine * majorOpacity);
+
+  float summitGlow = majorLine * peakNorm * peakNorm * mix(0.14, 0.24, uIsDark);
+  col = mix(col, uPeakColor, summitGlow);
+
+  // --- Atmospheric distance fog & smooth boundary dissolve ---
+  // Far horizon fade (aGrid.y = 0 is far, 1 is near)
+  float farFade = smoothstep(0.0, 0.34, vGridUv.y);
+  // Gentle near-plane fade so foreground ridges enter smoothly
+  float nearFade = 1.0 - smoothstep(0.91, 1.0, vGridUv.y);
+  // Soft left/right mesh edge fade for ultrawide displays
+  float sideFade = smoothstep(0.0, 0.08, vGridUv.x) * (1.0 - smoothstep(0.92, 1.0, vGridUv.x));
+
+  float visibility = farFade * nearFade * sideFade;
+
+  // Blend cleanly into exact page --background color
+  vec3 finalRgb = mix(uBgColor, col, visibility);
+  fragColor = vec4(finalRgb, 1.0);
+}
+`;
+
+  // Minimal 4x4 matrix math (column-major for WebGL)
+  const createPerspective = (
+    fovRad: number,
+    aspect: number,
+    near: number,
+    far: number,
+  ): Float32Array => {
+    const f = 1.0 / Math.tan(fovRad * 0.5);
+    const nf = 1.0 / (near - far);
+    const out = new Float32Array(16);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) * nf;
+    out[11] = -1;
+    out[14] = 2 * far * near * nf;
+    return out;
+  };
+
+  const createLookAt = (
+    eye: [number, number, number],
+    target: [number, number, number],
+    up: [number, number, number],
+  ): Float32Array => {
+    let zx = eye[0] - target[0];
+    let zy = eye[1] - target[1];
+    let zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len;
+    zy /= len;
+    zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len;
+    xy /= len;
+    xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    const out = new Float32Array(16);
+    out[0] = xx;
+    out[1] = yx;
+    out[2] = zx;
+    out[3] = 0;
+    out[4] = xy;
+    out[5] = yy;
+    out[6] = zy;
+    out[7] = 0;
+    out[8] = xz;
+    out[9] = yz;
+    out[10] = zz;
+    out[11] = 0;
+    out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[15] = 1;
+    return out;
+  };
+
+  const multiplyMat4 = (a: Float32Array, b: Float32Array): Float32Array => {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) {
+      const b0 = b[col * 4];
+      const b1 = b[col * 4 + 1];
+      const b2 = b[col * 4 + 2];
+      const b3 = b[col * 4 + 3];
+      for (let row = 0; row < 4; row++) {
+        out[col * 4 + row] =
+          a[row] * b0 + a[4 + row] * b1 + a[8 + row] * b2 + a[12 + row] * b3;
+      }
+    }
+    return out;
+  };
+
+  // Convert CSS tokens (including OKLCH) to 0..255 sRGB via a 1x1 canvas
+  const createColorResolver = () => {
+    const c = document.createElement("canvas");
+    c.width = 1;
+    c.height = 1;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+
+    const resolve = (cssValue: string, fallback: RGB): RGB => {
+      if (!ctx || !cssValue) return fallback;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = cssValue.trim();
+      ctx.fillRect(0, 0, 1, 1);
+      const data = ctx.getImageData(0, 0, 1, 1).data;
+      if (data[3] === 0) return fallback;
+      return { r: data[0], g: data[1], b: data[2] };
+    };
+
+    const mixRgb = (a: RGB, b: RGB, t: number): RGB => ({
+      r: Math.round(a.r + (b.r - a.r) * t),
+      g: Math.round(a.g + (b.g - a.g) * t),
+      b: Math.round(a.b + (b.b - a.b) * t),
+    });
+
+    return (): TopoPalette => {
+      const isDark = document.documentElement.classList.contains("dark");
+      const styles = getComputedStyle(document.documentElement);
+
+      const bg = resolve(
+        styles.getPropertyValue("--background"),
+        isDark ? { r: 9, g: 11, b: 12 } : { r: 255, g: 255, b: 255 },
+      );
+      const muted = resolve(
+        styles.getPropertyValue("--muted-foreground"),
+        isDark ? { r: 156, g: 168, b: 171 } : { r: 103, g: 120, b: 124 },
+      );
+      const primary = resolve(
+        styles.getPropertyValue("--primary"),
+        isDark ? { r: 99, g: 16, b: 202 } : { r: 123, g: 60, b: 234 },
+      );
+      const sidebarPrimary = resolve(
+        styles.getPropertyValue("--sidebar-primary"),
+        isDark ? { r: 107, g: 34, b: 213 } : { r: 126, g: 64, b: 237 },
+      );
+
+      const accent = isDark ? mixRgb(primary, sidebarPrimary, 0.82) : primary;
+      const peak = isDark
+        ? mixRgb(accent, { r: 220, g: 205, b: 255 }, 0.45)
+        : mixRgb(accent, { r: 58, g: 18, b: 122 }, 0.35);
+
+      return { isDark, bg, muted, accent, peak };
+    };
+  };
+
+  // Fallback Canvas 2D 3D occluded ridgeline topography (if WebGL2 is unavailable)
+  const initCanvas2DFallback = (
+    canvas: HTMLCanvasElement,
+    readPalette: () => TopoPalette,
+  ) => {
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return null;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let palette = readPalette();
+
+    const hash2 = (ix: number, iz: number): number => {
+      let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263);
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    };
+
+    const valueNoise = (x: number, z: number): number => {
+      const ix = Math.floor(x);
+      const iz = Math.floor(z);
+      const fx = x - ix;
+      const fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uz = fz * fz * (3 - 2 * fz);
+      const a = hash2(ix, iz);
+      const b = hash2(ix + 1, iz);
+      const c = hash2(ix, iz + 1);
+      const d = hash2(ix + 1, iz + 1);
+      return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+    };
+
+    const sampleHeight = (x: number, z: number, t: number): number => {
+      const px = x * 0.14 + t * 0.12;
+      const pz = z * 0.14 - t * 0.32;
+      const n1 = valueNoise(px, pz);
+      const n2 = valueNoise(px * 2.1 + 3.7, pz * 2.1 - 1.9);
+      const n3 = valueNoise(px * 4.2 - 2.1, pz * 4.2 + 5.3);
+      const fbm = n1 * 0.6 + n2 * 0.28 + n3 * 0.12;
+      const ridge = 1 - Math.abs(n1 * 2 - 1);
+      return fbm * 1.8 + ridge * ridge * 1.1;
+    };
+
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const render = (timeSec: number, scrollZ: number) => {
+      const { bg, muted, accent, isDark } = palette;
+      ctx.fillStyle = `rgb(${bg.r}, ${bg.g}, ${bg.b})`;
+      ctx.fillRect(0, 0, width, height);
+
+      const rows = width < 768 ? 34 : 46;
+      const cols = width < 768 ? 56 : 88;
+      const worldWidth = width < 768 ? 22 : 34;
+      const fov = Math.min(width, height) * 1.05;
+      const horizonY = height * 0.14;
+
+      for (let r = 0; r < rows; r++) {
+        const v = r / (rows - 1); // 0 = far, 1 = near
+        const depth = 22 - v * 17.5;
+        const scale = fov / depth;
+        const worldZ = -18 + v * 20 - scrollZ * 2.0;
+
+        ctx.beginPath();
+        let peakRowElev = 0;
+
+        for (let c = 0; c <= cols; c++) {
+          const u = c / cols;
+          const worldX = (u - 0.5) * worldWidth;
+          const elev = sampleHeight(worldX, worldZ, timeSec);
+          if (elev > peakRowElev) peakRowElev = elev;
+
+          const sx = width * 0.5 + worldX * scale;
+          const sy = horizonY + (4.9 - elev) * scale;
+          if (c === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+
+        // Occlude behind this ridge
+        ctx.lineTo(width + 20, height + 20);
+        ctx.lineTo(-20, height + 20);
+        ctx.closePath();
+        ctx.fillStyle = `rgb(${bg.r}, ${bg.g}, ${bg.b})`;
+        ctx.fill();
+
+        // Stroke the ridge crest
+        ctx.beginPath();
+        for (let c = 0; c <= cols; c++) {
+          const u = c / cols;
+          const worldX = (u - 0.5) * worldWidth;
+          const elev = sampleHeight(worldX, worldZ, timeSec);
+          const sx = width * 0.5 + worldX * scale;
+          const sy = horizonY + (4.9 - elev) * scale;
+          if (c === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+
+        const farFade = Math.min(1, v / 0.3);
+        const nearFade = Math.min(1, (1 - v) / 0.12);
+        const isMajor = r % 4 === 0;
+        const color = isMajor ? accent : muted;
+        const alpha =
+          farFade *
+          nearFade *
+          (isMajor ? (isDark ? 0.42 : 0.34) : isDark ? 0.22 : 0.2);
+
+        ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = isMajor ? 1.25 : 0.85;
+        ctx.stroke();
+      }
+    };
+
+    return {
+      resize,
+      render,
+      updatePalette: () => {
+        palette = readPalette();
+      },
+      destroy: () => {},
+    };
+  };
+
+  const initWebGLTopography = (
+    canvas: HTMLCanvasElement,
+    readPalette: () => TopoPalette,
+  ) => {
+    const gl = canvas.getContext("webgl2", {
+      alpha: false,
+      antialias: true,
+      depth: true,
+      powerPreference: "low-power",
+      preserveDrawingBuffer: false,
+    });
+    if (!gl) return null;
+
+    const compileShader = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    };
+
+    const vs = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER_SRC);
+    const fs = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SRC);
+    if (!vs || !fs) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      return null;
+    }
+
+    const program = gl.createProgram();
+    if (!program) return null;
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
+      return null;
+    }
+
+    // Build terrain grid mesh (high enough density for velvety smooth contour curves)
+    const isCompactDevice = window.innerWidth < 768;
+    const cols = isCompactDevice ? 136 : 224;
+    const rows = isCompactDevice ? 104 : 168;
+
+    const vertices = new Float32Array((cols + 1) * (rows + 1) * 2);
+    let vIdx = 0;
+    for (let r = 0; r <= rows; r++) {
+      // Concentrate row density slightly toward the foreground to counter perspective foreshortening
+      const uRow = r / rows;
+      const v = 1 - Math.pow(1 - uRow, 1.28);
+      for (let c = 0; c <= cols; c++) {
+        vertices[vIdx++] = c / cols;
+        vertices[vIdx++] = v;
+      }
+    }
+
+    const indices = new Uint32Array(cols * rows * 6);
+    let iIdx = 0;
+    const stride = cols + 1;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const tl = r * stride + c;
+        const tr = tl + 1;
+        const bl = tl + stride;
+        const br = bl + 1;
+        indices[iIdx++] = tl;
+        indices[iIdx++] = bl;
+        indices[iIdx++] = tr;
+        indices[iIdx++] = tr;
+        indices[iIdx++] = bl;
+        indices[iIdx++] = br;
+      }
+    }
+
+    const vao = gl.createVertexArray();
+    const vbo = gl.createBuffer();
+    const ibo = gl.createBuffer();
+    if (!vao || !vbo || !ibo) return null;
+
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+
+    const aGridLoc = gl.getAttribLocation(program, "aGrid");
+    gl.enableVertexAttribArray(aGridLoc);
+    gl.vertexAttribPointer(aGridLoc, 2, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+
+    const uniforms = {
+      viewProj: gl.getUniformLocation(program, "uViewProj"),
+      time: gl.getUniformLocation(program, "uTime"),
+      scrollZ: gl.getUniformLocation(program, "uScrollZ"),
+      worldSpan: gl.getUniformLocation(program, "uWorldSpan"),
+      worldZRange: gl.getUniformLocation(program, "uWorldZRange"),
+      cameraPos: gl.getUniformLocation(program, "uCameraPos"),
+      bgColor: gl.getUniformLocation(program, "uBgColor"),
+      mutedColor: gl.getUniformLocation(program, "uMutedColor"),
+      accentColor: gl.getUniformLocation(program, "uAccentColor"),
+      peakColor: gl.getUniformLocation(program, "uPeakColor"),
+      isDark: gl.getUniformLocation(program, "uIsDark"),
+    };
+
+    let palette = readPalette();
+    let viewProj = new Float32Array(16);
+    let cameraPos: [number, number, number] = [0, 6.2, 8.6];
+    let worldSpanX = 36;
+    const worldZFar = -22;
+    const worldZNear = 5.5;
+
+    const updateCamera = (width: number, height: number) => {
+      const aspect = Math.max(0.4, width / Math.max(1, height));
+      const isPortrait = aspect < 0.85;
+
+      // Oblique 3D aerial view: elevated camera looking across sculpted ridges toward horizon
+      cameraPos = isPortrait ? [0, 6.9, 9.6] : [0, 5.9, 8.4];
+      const target: [number, number, number] = isPortrait
+        ? [0, 0.5, -4.2]
+        : [0, 0.55, -4.4];
+      const fovDeg = isPortrait ? 52 : 40;
+      worldSpanX = Math.max(26, 28 * Math.min(aspect, 2.2));
+
+      const proj = createPerspective(
+        (fovDeg * Math.PI) / 180,
+        aspect,
+        0.5,
+        80.0,
+      );
+      const view = createLookAt(cameraPos, target, [0, 1, 0]);
+      viewProj = multiplyMat4(proj, view);
+    };
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      updateCamera(width, height);
+    };
+
+    const render = (timeSec: number, scrollZ: number) => {
+      const { bg, muted, accent, peak, isDark } = palette;
+      gl.clearColor(bg.r / 255, bg.g / 255, bg.b / 255, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
+
+      gl.uniformMatrix4fv(uniforms.viewProj, false, viewProj);
+      gl.uniform1f(uniforms.time, timeSec);
+      gl.uniform1f(uniforms.scrollZ, scrollZ);
+      gl.uniform2f(uniforms.worldSpan, worldSpanX, worldZNear - worldZFar);
+      gl.uniform2f(uniforms.worldZRange, worldZFar, worldZNear);
+      gl.uniform3f(
+        uniforms.cameraPos,
+        cameraPos[0],
+        cameraPos[1],
+        cameraPos[2],
+      );
+      gl.uniform3f(uniforms.bgColor, bg.r / 255, bg.g / 255, bg.b / 255);
+      gl.uniform3f(
+        uniforms.mutedColor,
+        muted.r / 255,
+        muted.g / 255,
+        muted.b / 255,
+      );
+      gl.uniform3f(
+        uniforms.accentColor,
+        accent.r / 255,
+        accent.g / 255,
+        accent.b / 255,
+      );
+      gl.uniform3f(
+        uniforms.peakColor,
+        peak.r / 255,
+        peak.g / 255,
+        peak.b / 255,
+      );
+      gl.uniform1f(uniforms.isDark, isDark ? 1.0 : 0.0);
+
+      gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0);
+      gl.bindVertexArray(null);
+    };
+
+    return {
+      resize,
+      render,
+      updatePalette: () => {
+        palette = readPalette();
+      },
+      destroy: () => {
+        gl.deleteVertexArray(vao);
+        gl.deleteBuffer(vbo);
+        gl.deleteBuffer(ibo);
+        gl.deleteProgram(program);
+      },
+    };
+  };
+
+  const initTopography = () => {
+    const rootEl = document.querySelector("[data-topography-backdrop]");
+    const canvas = rootEl?.querySelector<HTMLCanvasElement>(
+      "[data-topography-canvas]",
+    );
+    if (!rootEl || !canvas) return;
+
+    const readPalette = createColorResolver();
+    const renderer =
+      initWebGLTopography(canvas, readPalette) ??
+      initCanvas2DFallback(canvas, readPalette);
+    if (!renderer) return;
+
+    const reducedMotionQuery = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    );
+    let prefersReducedMotion = reducedMotionQuery.matches;
+
+    let rafId: number | null = null;
+    let lastTimestamp = 0;
+    // Start at a sculpted, visually rich elevation phase on initial paint
+    let elapsedSec = 11.4;
+    let targetScrollZ = Math.min(window.scrollY * 0.0018, 2.5);
+    let smoothScrollZ = targetScrollZ;
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const renderStatic = () => {
+      renderer.render(elapsedSec, prefersReducedMotion ? 0 : smoothScrollZ);
+    };
+
+    const tick = (timestamp: number) => {
+      if (document.hidden || prefersReducedMotion) {
+        rafId = null;
+        return;
+      }
+
+      const dtMs = lastTimestamp
+        ? Math.min(timestamp - lastTimestamp, 64)
+        : 16.67;
+      lastTimestamp = timestamp;
+      elapsedSec += dtMs * 0.001;
+      smoothScrollZ +=
+        (targetScrollZ - smoothScrollZ) * Math.min(1, dtMs * 0.008);
+
+      renderer.render(elapsedSec, smoothScrollZ);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (prefersReducedMotion) {
+        stopLoop();
+        renderStatic();
+        return;
+      }
+      if (rafId === null && !document.hidden) {
+        lastTimestamp = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    renderer.resize();
+    renderStatic();
+    requestAnimationFrame(() => {
+      canvas.classList.remove("opacity-0");
+    });
+    startLoop();
+
+    const onScroll = () => {
+      targetScrollZ = Math.min(window.scrollY * 0.0018, 2.5);
+    };
+
+    let resizeTimer: number | undefined;
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        renderer.resize();
+        if (prefersReducedMotion) {
+          renderStatic();
+        }
+      }, 60);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    const onReducedMotionChange = (event: MediaQueryListEvent) => {
+      prefersReducedMotion = event.matches;
+      if (prefersReducedMotion) {
+        stopLoop();
+        renderStatic();
+      } else {
+        startLoop();
+      }
+    };
+
+    const onThemeChange = () => {
+      renderer.updatePalette();
+      if (prefersReducedMotion) {
+        renderStatic();
+      }
+    };
+
+    const themeObserver = new MutationObserver(onThemeChange);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    const colorSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    reducedMotionQuery.addEventListener("change", onReducedMotionChange);
+    colorSchemeQuery.addEventListener("change", onThemeChange);
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initTopography, {
+      once: true,
+    });
+  } else {
+    initTopography();
+  }
+</script>

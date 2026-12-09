@@ -1,5 +1,6 @@
 import {
   AiSearchLinesIcon,
+  AlertCircleIcon,
   BotOffIcon,
   CrownIcon,
   Download01Icon,
@@ -9,22 +10,23 @@ import {
   SearchRemoveIcon,
   SparklesIcon,
   TriangleAlertIcon,
+  ViewIcon,
 } from '@hugeicons/core-free-icons';
-import { Plan, ResumeAnalysisError, ResumeAnalysisStatus, WorkerStatus } from 'db';
+import { Plan, ResumeAnalysisError, ResumeAnalysisStatus } from 'db';
 import { isHTTPError } from 'ky';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   IAiUsageResponse,
-  ICreateRenderWorkerResponse,
   ICreateResumeDto,
   IGetResumeResponse,
   IQueueAnalysisResponse,
-  IRenderStatusResponse,
+  IResumeJson,
 } from 'shared';
 import useSWR from 'swr';
 
 import AppHeader from '@/components/app-header';
+import { ResumePreviewSheet } from '@/components/resume-preview-sheet';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,11 +43,20 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast';
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
+import { useResumePreview } from '@/hooks/use-resume-preview';
 import { startProCheckout } from '@/lib/billing';
 import { HttpStatus } from '@/lib/constants';
 import { useUserContext } from '@/lib/contexts/user/hook';
+import { type IResumeFormHandle } from '@/lib/resume-form';
 import { type IResolvedFinding, type IResumeJumpTarget } from '@/lib/resume-lint';
-import { api, getErrorToastContent } from '@/lib/utils';
+import {
+  getCachedResumePdfBlob,
+  makeResumePdfCacheKey,
+  renderSavedResumePdf,
+  setCachedResumePdfBlob,
+  triggerPdfBlobDownload,
+} from '@/lib/resume-pdf';
+import { api, cn, getErrorToastContent } from '@/lib/utils';
 
 import { AnalysisReport } from './analysis-report';
 import { ResumeForm } from './form';
@@ -54,14 +65,6 @@ const ANALYSIS_POLL_INTERVAL_MS = 3000;
 const AI_USAGE_KEY = '/users/me/ai-usage';
 const FREE_RUN_LIMIT_FALLBACK = 10;
 
-const download = (url: string) => {
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', `resume-${new Date().toISOString()}.pdf`);
-  document.body.appendChild(link);
-  link.click();
-};
-
 const isAnalysisInProgress = (resume?: IGetResumeResponse) =>
   resume?.analysisStatus === ResumeAnalysisStatus.QUEUED ||
   resume?.analysisStatus === ResumeAnalysisStatus.GENERATING;
@@ -69,7 +72,7 @@ const isAnalysisInProgress = (resume?: IGetResumeResponse) =>
 const getQuotaMessage = (resetsAt: string | null, limit = FREE_RUN_LIMIT_FALLBACK) =>
   resetsAt
     ? `Limit reached. Resets at ${new Date(resetsAt).toLocaleString()}.`
-    : `You've used your ${limit} free runs. Upgrade to our pro plan for use.`;
+    : `You've used your ${limit} free AI runs. Upgrade to Pro for 100 daily runs.`;
 
 const getUsageLabel = (usage: IAiUsageResponse) => {
   const left = Math.max(usage.limit - usage.used, 0);
@@ -79,86 +82,72 @@ const getUsageLabel = (usage: IAiUsageResponse) => {
     : `${left} / ${usage.limit} left today`;
 };
 
-function DownloadButton({ id }: { id: string }) {
-  const [workerInfo, setWorkerInfo] = useState<ICreateRenderWorkerResponse>();
+function DownloadButton({
+  id,
+  resumeName,
+  resumeJson,
+  isDirty,
+}: {
+  id: string;
+  resumeName?: string;
+  resumeJson?: IResumeJson;
+  isDirty?: () => boolean;
+}) {
+  const [isDownloading, setIsDownloading] = useState(false);
 
-  useSWR(`/resumes/worker/${id}`, {
-    refreshInterval: 500,
-    isOnline: () => workerInfo?.status === WorkerStatus.IN_PROGRESS,
-    fetcher: async () => {
-      if (!workerInfo) {
-        return;
-      }
+  const handleDownload = async () => {
+    if (isDownloading) {
+      return;
+    }
 
-      if (workerInfo.status === 'COMPLETED') {
-        download(workerInfo.downloadUrl!);
-        return;
-      }
-
-      const response = await api
-        .get(`/resumes/worker/${workerInfo.workerId}`)
-        .json<IRenderStatusResponse>();
-
-      setWorkerInfo({ ...workerInfo, status: response.status, downloadUrl: response.downloadUrl });
-
-      if (response.status === 'FAILED') {
+    const cacheKey = resumeJson ? makeResumePdfCacheKey(`resume:${id}`, resumeJson) : null;
+    if (cacheKey && !isDirty?.()) {
+      const cached = getCachedResumePdfBlob(cacheKey);
+      if (cached) {
+        triggerPdfBlobDownload(cached, resumeName);
         toast.add({
-          type: 'error',
-          title: 'Download failed',
-          description: 'Resume rendering did not complete. Please try again.',
+          type: 'success',
+          title: 'Resume ready',
+          description: 'Your PDF is ready and downloading now.',
         });
         return;
       }
+    }
 
-      if (response.status !== 'COMPLETED') {
-        return;
+    setIsDownloading(true);
+    try {
+      const blob = await renderSavedResumePdf(id);
+      if (cacheKey) {
+        setCachedResumePdfBlob(cacheKey, blob);
       }
-
+      triggerPdfBlobDownload(blob, resumeName);
       toast.add({
         type: 'success',
         title: 'Resume ready',
         description: 'Your PDF is ready and downloading now.',
       });
-      download(response.downloadUrl!);
-    },
-  });
+    } catch (error) {
+      toast.add({
+        type: 'error',
+        ...getErrorToastContent(error),
+      });
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   return (
     <Button
+      type="button"
       variant="outline"
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises
-      onClick={async () => {
-        try {
-          const info = await api.post(`/resumes/${id}/render`).json<ICreateRenderWorkerResponse>();
-          setWorkerInfo(info);
-          if (info.status === WorkerStatus.COMPLETED) {
-            toast.add({
-              type: 'success',
-              title: 'Resume ready',
-              description: 'Your PDF is ready and downloading now.',
-            });
-            download(info.downloadUrl!);
-            return;
-          }
-          toast.add({
-            type: 'loading',
-            title: 'Preparing download',
-            description: 'We are rendering your resume. Download will start automatically.',
-          });
-        } catch (error) {
-          toast.add({
-            type: 'error',
-            ...getErrorToastContent(error),
-          });
-        }
+      aria-label={isDownloading ? 'Rendering PDF' : 'Download PDF'}
+      disabled={isDownloading}
+      onClick={() => {
+        void handleDownload();
       }}
     >
-      {workerInfo?.status === WorkerStatus.IN_PROGRESS ? (
-        <Spinner className="size-4" />
-      ) : (
-        <Icon icon={Download01Icon} />
-      )}
-      Download
+      {isDownloading ? <Spinner className="size-4" /> : <Icon icon={Download01Icon} aria-hidden />}
+      <span className="hidden sm:inline">{isDownloading ? 'Rendering...' : 'Download PDF'}</span>
     </Button>
   );
 }
@@ -246,7 +235,7 @@ function StaleBanner({
         {autoAnalyse ? (
           <span className="flex items-center gap-1.5">
             <Icon icon={RefreshIcon} className="size-3 animate-spin" aria-hidden />
-            Updating after your edits
+            Updating automatically after your edits
           </span>
         ) : (
           <span>Re-analyse to refresh the score and findings.</span>
@@ -254,17 +243,62 @@ function StaleBanner({
       </AlertDescription>
       {!autoAnalyse && (
         <AlertAction>
-          <Button size="sm" disabled={isSubmitting || inProgress} onClick={onReanalyse}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={isSubmitting || inProgress}
+            onClick={onReanalyse}
+          >
             {isSubmitting || inProgress ? (
               <Spinner className="size-4" />
             ) : (
-              <Icon icon={SparklesIcon} />
+              <Icon icon={SparklesIcon} aria-hidden />
             )}
             Re-analyse
           </Button>
         </AlertAction>
       )}
     </Alert>
+  );
+}
+
+function EmptyAnalysisState({
+  isSubmitting,
+  inProgress,
+  freeUsageLabel,
+  onAnalyse,
+}: {
+  isSubmitting: boolean;
+  inProgress: boolean;
+  freeUsageLabel?: string;
+  onAnalyse: () => void;
+}) {
+  return (
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon icon={FileEmpty02Icon} aria-hidden />
+        </EmptyMedia>
+        <EmptyTitle>No analysis yet</EmptyTitle>
+        <EmptyDescription>
+          Score this resume out of 100 and get line-level wording fixes tied directly to each
+          bullet.
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent className="gap-2">
+        <Button type="button" disabled={isSubmitting || inProgress} onClick={onAnalyse}>
+          {isSubmitting || inProgress ? (
+            <Spinner className="size-4" />
+          ) : (
+            <Icon icon={AiSearchLinesIcon} aria-hidden />
+          )}
+          Analyse
+        </Button>
+        {freeUsageLabel && (
+          <span className="text-xs text-muted-foreground tabular-nums">{freeUsageLabel}</span>
+        )}
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -302,21 +336,25 @@ function SummarySection({
   };
 
   if (!resume) {
-    return <Spinner />;
+    return (
+      <div className="flex min-h-48 items-center justify-center">
+        <Spinner className="size-5" />
+      </div>
+    );
   }
 
   switch (resume.analysisStatus) {
     case ResumeAnalysisStatus.QUEUED:
     case ResumeAnalysisStatus.GENERATING:
       return (
-        <Empty>
+        <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Spinner />
             </EmptyMedia>
             <EmptyTitle>Analysing your resume</EmptyTitle>
             <EmptyDescription>
-              Your resume is in the queue. This page updates on its own.
+              Your resume is in the queue. This page updates automatically when findings are ready.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -327,17 +365,17 @@ function SummarySection({
       const canRetry = !isQuotaExceeded || hasRemainingQuota;
 
       return (
-        <Empty>
+        <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <Icon icon={BotOffIcon} />
+              <Icon icon={BotOffIcon} aria-hidden />
             </EmptyMedia>
             <EmptyTitle>{isQuotaExceeded ? 'Limit reached' : 'Analysis failed'}</EmptyTitle>
             <EmptyDescription>
               {isQuotaExceeded ? (
                 <QuotaExceededMessage />
               ) : resume.analysisError === ResumeAnalysisError.PROVIDER_UNAVAILABLE ? (
-                'The analysis service is unavailable right now. Try again later.'
+                'The analysis service is unavailable right now. Try again in a moment.'
               ) : (
                 'Something went wrong while analysing your resume.'
               )}
@@ -345,22 +383,30 @@ function SummarySection({
           </EmptyHeader>
           <EmptyContent className="gap-2">
             {canRetry ? (
-              <Button disabled={isSubmitting || inProgress} onClick={onAnalyse}>
+              <Button type="button" disabled={isSubmitting || inProgress} onClick={onAnalyse}>
                 {isSubmitting || inProgress ? (
                   <Spinner className="size-4" />
                 ) : (
-                  <Icon icon={RefreshIcon} />
+                  <Icon icon={RefreshIcon} aria-hidden />
                 )}
                 Try again
               </Button>
             ) : (
-              <Button disabled={isStartingCheckout} onClick={() => void handleUpgrade()}>
-                {isStartingCheckout ? <Spinner className="size-4" /> : <Icon icon={CrownIcon} />}
-                Upgrade
+              <Button
+                type="button"
+                disabled={isStartingCheckout}
+                onClick={() => void handleUpgrade()}
+              >
+                {isStartingCheckout ? (
+                  <Spinner className="size-4" />
+                ) : (
+                  <Icon icon={CrownIcon} aria-hidden />
+                )}
+                Upgrade to Pro
               </Button>
             )}
             {freeUsageLabel && (
-              <span className="text-xs text-muted-foreground">{freeUsageLabel}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{freeUsageLabel}</span>
             )}
           </EmptyContent>
         </Empty>
@@ -369,7 +415,14 @@ function SummarySection({
 
     case ResumeAnalysisStatus.DONE:
       if (!resume.analysisReport) {
-        return null;
+        return (
+          <EmptyAnalysisState
+            isSubmitting={isSubmitting}
+            inProgress={inProgress}
+            freeUsageLabel={freeUsageLabel}
+            onAnalyse={onAnalyse}
+          />
+        );
       }
 
       return (
@@ -386,6 +439,9 @@ function SummarySection({
             report={resume.analysisReport}
             resumeJson={resume.json}
             usageLabel={freeUsageLabel}
+            showReanalyse={!resume.isAnalysisStale}
+            isReanalysing={isSubmitting || inProgress}
+            onReanalyse={onAnalyse}
             onOpenField={onOpenField}
           />
         </div>
@@ -393,30 +449,48 @@ function SummarySection({
 
     default:
       return (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Icon icon={FileEmpty02Icon} />
-            </EmptyMedia>
-            <EmptyTitle>No analysis yet</EmptyTitle>
-            <EmptyDescription>This resume has not been analysed yet.</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent className="gap-2">
-            <Button disabled={isSubmitting || inProgress} onClick={onAnalyse}>
-              {isSubmitting || inProgress ? (
-                <Spinner className="size-4" />
-              ) : (
-                <Icon icon={AiSearchLinesIcon} />
-              )}
-              Analyse
-            </Button>
-            {freeUsageLabel && (
-              <span className="text-xs text-muted-foreground">{freeUsageLabel}</span>
-            )}
-          </EmptyContent>
-        </Empty>
+        <EmptyAnalysisState
+          isSubmitting={isSubmitting}
+          inProgress={inProgress}
+          freeUsageLabel={freeUsageLabel}
+          onAnalyse={onAnalyse}
+        />
       );
   }
+}
+
+function ResumeDetailSkeleton() {
+  return (
+    <div className="flex w-full max-w-2xl grow flex-col gap-6 px-6 pb-8 lg:px-0">
+      <div className="flex h-12 items-center justify-between gap-4">
+        <Skeleton className="h-9 w-48 rounded-full" />
+        <Skeleton className="h-9 w-36 rounded-full" />
+      </div>
+      <div className="flex items-center justify-between rounded-2xl border p-5">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-10 w-28" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+        <Skeleton className="h-8 w-28 rounded-full" />
+      </div>
+      <div className="flex gap-2">
+        <Skeleton className="h-8 w-16 rounded-full" />
+        <Skeleton className="h-8 w-20 rounded-full" />
+        <Skeleton className="h-8 w-24 rounded-full" />
+      </div>
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-4 w-40" />
+        <div className="divide-y rounded-2xl border">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="flex flex-col gap-2 p-4">
+              <Skeleton className="h-4 w-56" />
+              <Skeleton className="h-4 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function ResumeDetailPage() {
@@ -426,9 +500,21 @@ export function ResumeDetailPage() {
   const [activeTab, setActiveTab] = useState<string>('analysis');
   const [jumpTo, setJumpTo] = useState<IResumeJumpTarget>();
   const [isScrolled, setIsScrolled] = useState(false);
+  const formHandleRef = useRef<IResumeFormHandle | null>(null);
   const tabScrollYRef = useRef<Record<string, number>>({});
   const shouldRestoreScrollRef = useRef(false);
   const autoAnalyse = useUserContext()?.autoAnalyseResume ?? false;
+  const {
+    isOpen: isPreviewOpen,
+    isLoading: isPreviewLoading,
+    error: previewError,
+    pdfBlob: previewPdfBlob,
+    resumeName: previewResumeName,
+    isUnsavedPreview,
+    openPreview,
+    retry: retryPreview,
+    onOpenChange: handlePreviewOpenChange,
+  } = useResumePreview();
 
   const switchTab = (nextTab: string, restoreScroll = true) => {
     tabScrollYRef.current[activeTab] = window.scrollY;
@@ -455,10 +541,12 @@ export function ResumeDetailPage() {
   const {
     data: detail,
     isLoading,
+    isValidating,
     error,
     mutate,
-  } = useSWR<IGetResumeResponse, undefined>(`/resumes/${id}`, {
+  } = useSWR<IGetResumeResponse, Error>(`/resumes/${id}`, {
     fetcher: () => api.get(`/resumes/${id}`).json<IGetResumeResponse>(),
+    shouldRetryOnError: false,
     refreshInterval: (latest) =>
       isAnalysisInProgress(latest) || (autoAnalyse && latest?.isAnalysisStale)
         ? ANALYSIS_POLL_INTERVAL_MS
@@ -486,6 +574,47 @@ export function ResumeDetailPage() {
 
   const freeUsageLabel = usage?.plan === Plan.FREE ? getUsageLabel(usage) : undefined;
   const hasRemainingQuota = usage ? usage.used < usage.limit : false;
+  const isNotFound = isHTTPError(error) && error.response.status === HttpStatus.NOT_FOUND;
+
+  const handlePreview = async () => {
+    const isDirty = formHandleRef.current?.isDirty() ?? false;
+    if (isDirty) {
+      const valid = await formHandleRef.current?.validateAndGetValues();
+      if (!valid) {
+        if (activeTab === 'analysis') {
+          switchTab('edit', false);
+        }
+        toast.add({
+          type: 'error',
+          title: 'Complete required fields',
+          description: 'Fill in the highlighted fields before previewing your resume.',
+        });
+        return;
+      }
+
+      void openPreview({
+        kind: 'ephemeral',
+        mode: 'authenticated',
+        scope: `resume:${id!}`,
+        resumeName: valid.name,
+        json: valid.json,
+        isUnsaved: true,
+      });
+      return;
+    }
+
+    if (!detail) {
+      return;
+    }
+
+    void openPreview({
+      kind: 'saved',
+      resumeId: id!,
+      scope: `resume:${id!}`,
+      resumeName: detail.name,
+      json: detail.json as unknown as IResumeJson,
+    });
+  };
 
   const crumbs = useBreadcrumbs([
     {
@@ -498,55 +627,48 @@ export function ResumeDetailPage() {
   ]);
 
   return (
-    <div className="flex flex-col w-full items-center">
+    <div className="flex w-full grow flex-col items-center">
       <AppHeader crumbs={crumbs} />
 
       {error && (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <Icon icon={SearchRemoveIcon} />
+              <Icon icon={isNotFound ? SearchRemoveIcon : AlertCircleIcon} aria-hidden />
             </EmptyMedia>
-            <EmptyTitle>404 Not Found</EmptyTitle>
-            <EmptyDescription>No Resume found with the specified ID</EmptyDescription>
+            <EmptyTitle>{isNotFound ? 'Resume not found' : 'Failed to load resume'}</EmptyTitle>
+            <EmptyDescription>
+              {isNotFound
+                ? 'This resume may have been deleted or the link is no longer valid.'
+                : 'Something went wrong while loading this resume.'}
+            </EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={() => void navigate('/resumes')} variant="outline">
-              Go back
+          <EmptyContent className="flex-row justify-center gap-2">
+            {!isNotFound && (
+              <Button
+                type="button"
+                disabled={isValidating}
+                onClick={() => {
+                  void mutate();
+                }}
+              >
+                {isValidating ? <Spinner /> : <Icon icon={RefreshIcon} aria-hidden />}
+                Try again
+              </Button>
+            )}
+            <Button type="button" onClick={() => void navigate('/resumes')} variant="outline">
+              Back to Resumes
             </Button>
           </EmptyContent>
         </Empty>
       )}
 
-      {!error && isLoading && (
-        <div className="flex flex-col gap-8 max-w-2xl grow w-full lg:px-0 px-6">
-          <div className="flex flex-col gap-2 w-full">
-            <Skeleton className="w-1/2 h-4" />
-            <Skeleton className="w-full h-6" />
-          </div>
-          <div className="flex flex-col gap-2 w-full">
-            <Skeleton className="w-1/2 h-4" />
-            <Skeleton className="w-full h-6" />
-          </div>
-          <div className="flex flex-col gap-2 w-full">
-            <Skeleton className="w-1/2 h-4" />
-            <Skeleton className="w-full h-6" />
-          </div>
-          <div className="flex flex-col gap-2 w-full">
-            <Skeleton className="w-1/2 h-4" />
-            <Skeleton className="w-full h-6" />
-          </div>
-          <div className="flex flex-col gap-2 w-full">
-            <Skeleton className="w-1/2 h-4" />
-            <Skeleton className="w-full h-6" />
-          </div>
-        </div>
-      )}
+      {!error && isLoading && <ResumeDetailSkeleton />}
 
       {!error && !isLoading && (
-        <div className="flex flex-col grow max-w-2xl lg:px-0 px-6 w-full">
+        <div className="flex w-full max-w-2xl grow flex-col px-6 lg:px-0">
           <Tabs
-            className="gap-8 grow"
+            className="grow gap-6"
             value={activeTab}
             onValueChange={(value) => {
               setJumpTo(undefined);
@@ -554,26 +676,46 @@ export function ResumeDetailPage() {
             }}
           >
             <div
-              className={`sticky top-24 md:top-20 z-10 flex items-center justify-between after:content-[''] after:absolute after:-inset-2 after:bg-muted after:rounded-full after:z-[-1] after:transition-opacity after:duration-250 after:ease-in-out ${
-                isScrolled ? 'after:opacity-100' : 'after:opacity-0'
-              }`}
+              className={cn(
+                "sticky top-[5.25rem] z-10 flex h-12 items-center justify-between gap-3 md:top-20 before:content-[''] before:absolute before:-left-3 before:inset-y-0 before:w-[calc(100%+24px)] before:bg-background before:border-b before:z-[-1] before:transition-[border-color,box-shadow] before:duration-200",
+                isScrolled && activeTab === 'analysis'
+                  ? 'before:border-border before:shadow-sm before:shadow-black/5 dark:before:shadow-black/25'
+                  : 'before:border-transparent before:shadow-none',
+              )}
             >
-              <TabsList
-                className={`transition-[padding] duration-600 ease-in-out ${
-                  isScrolled ? 'p-0' : 'p-1'
-                }`}
-              >
+              <TabsList>
                 <TabsTrigger value="analysis">
-                  <Icon icon={AiSearchLinesIcon} /> Analysis
+                  <Icon icon={AiSearchLinesIcon} aria-hidden />
+                  <span>Analysis</span>
                 </TabsTrigger>
                 <TabsTrigger value="edit">
-                  <Icon icon={Edit03Icon} /> Edit
+                  <Icon icon={Edit03Icon} aria-hidden />
+                  <span>Edit</span>
                 </TabsTrigger>
               </TabsList>
-              <DownloadButton id={id!} />
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label="Preview"
+                  disabled={!detail}
+                  onClick={() => {
+                    void handlePreview();
+                  }}
+                >
+                  <Icon icon={ViewIcon} aria-hidden />
+                  <span className="hidden sm:inline">Preview</span>
+                </Button>
+                <DownloadButton
+                  id={id!}
+                  resumeName={detail?.name}
+                  resumeJson={detail?.json as unknown as IResumeJson | undefined}
+                  isDirty={() => formHandleRef.current?.isDirty() ?? false}
+                />
+              </div>
             </div>
 
-            <TabsContent value="analysis" keepMounted className="typeset flex flex-col gap-6 pb-8">
+            <TabsContent value="analysis" keepMounted className="flex flex-col gap-6 pb-8">
               <SummarySection
                 resume={detail}
                 autoAnalyse={autoAnalyse}
@@ -594,6 +736,7 @@ export function ResumeDetailPage() {
                 data={detail as unknown as ICreateResumeDto}
                 id={id!}
                 jumpTo={jumpTo}
+                formHandleRef={formHandleRef}
                 mutate={() => {
                   void mutate();
                 }}
@@ -602,6 +745,17 @@ export function ResumeDetailPage() {
           </Tabs>
         </div>
       )}
+
+      <ResumePreviewSheet
+        open={isPreviewOpen}
+        onOpenChange={handlePreviewOpenChange}
+        resumeName={previewResumeName}
+        isLoading={isPreviewLoading}
+        error={previewError}
+        pdfBlob={previewPdfBlob}
+        isUnsavedPreview={isUnsavedPreview}
+        onRetry={retryPreview}
+      />
     </div>
   );
 }

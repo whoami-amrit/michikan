@@ -26,7 +26,7 @@ const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
   <Navbar />
   <main class="mx-auto grow w-full max-w-5xl px-6 py-14">
     <header class="mb-10 space-y-3">
-      <p class="text-sm text-primary">Blog</p>
+      <p class="text-sm font-semibold text-muted-foreground">Blog</p>
       <h1 class="font-heading text-4xl font-semibold tracking-tight">
         Job search notes that stay practical
       </h1>
@@ -58,7 +58,7 @@ const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
                 })}
               </p>
             </CardContent>
-            <CardFooter>
+            <CardFooter className="mt-auto">
               <a href={`/blog/${post.id}/`}>
                 <Button>Read article</Button>
               </a>

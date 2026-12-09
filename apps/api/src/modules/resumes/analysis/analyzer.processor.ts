@@ -130,7 +130,10 @@ export class AnalyzerService extends WorkerHost {
         zodSchema: llmFeedbackSchema,
       });
 
-      const findings = [...postProcessLlmFindings(data, idMap), ...lintResume(resumeJson)];
+      const findings = [
+        ...postProcessLlmFindings(data, idMap, resumeJson),
+        ...lintResume(resumeJson),
+      ];
 
       const snapshot: IResumeAnalysisSnapshot = {
         score: computeScore(findings),

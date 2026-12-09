@@ -8,6 +8,7 @@ export const ALLOW_UNVERIFIED_TAG = 'allowUnverified';
 
 export const RENDER_QUEUE_NAME = 'resumes';
 export const RENDER_PDF_JOB_NAME = 'render-pdf';
+export const RENDER_PREVIEW_PDF_JOB_NAME = 'render-preview-pdf' as const;
 
 export const ANALYSER_QUEUE_NAME = 'analysis';
 export const RESUME_ANALYZER_JOB_NAME = 'resume-analyzer' as const;

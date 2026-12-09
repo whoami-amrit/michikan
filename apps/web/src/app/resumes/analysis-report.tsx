@@ -1,10 +1,11 @@
-import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons';
+import { ArrowUpRight01Icon, SparklesIcon } from '@hugeicons/core-free-icons';
 import { useState } from 'react';
 import { type IResumeAnalysisSnapshot } from 'shared';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { Spinner } from '@/components/ui/spinner';
 import {
   countFindingsByFilter,
   filterFindingGroups,
@@ -41,7 +42,7 @@ const SEVERITY_BADGES: Record<FindingSeverityType, { label: string; className?: 
   },
   medium: {
     label: 'Medium',
-    className: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+    className: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   },
   low: {
     label: 'Low',
@@ -53,22 +54,24 @@ function FindingBody({ resolved, severity, fix }: IFindingProps) {
 
   return (
     <>
-      <div className="flex items-start justify-between gap-2 w-full">
+      <div className="flex w-full items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{resolved.label}</span>
+          <span className="font-medium text-foreground">{resolved.label}</span>
           {resolved.line !== undefined && (
-            <span className="text-sm text-muted-foreground">Bullet {resolved.line}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              Bullet {resolved.line}
+            </span>
           )}
           <Badge variant="secondary" className={severityBadge.className}>
             {severityBadge.label}
           </Badge>
         </div>
-        <span className="ml-auto flex shrink-0 items-center gap-1 pt-0.5 text-xs text-muted-foreground opacity-100 transition-opacity group-hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100">
+        <span className="ml-auto flex shrink-0 items-center gap-1 pt-0.5 text-xs font-medium text-muted-foreground opacity-100 transition-opacity duration-150 group-hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100">
           <span className="hidden sm:inline">Edit</span>
-          <Icon icon={ArrowUpRight01Icon} className="size-3.5 sm:size-3" />
+          <Icon icon={ArrowUpRight01Icon} className="size-3.5 sm:size-3" aria-hidden />
         </span>
       </div>
-      <span className="text-sm text-muted-foreground">{fix}</span>
+      <p className="text-sm leading-relaxed text-muted-foreground">{fix}</p>
     </>
   );
 }
@@ -77,11 +80,17 @@ export function AnalysisReport({
   report,
   resumeJson,
   usageLabel,
+  showReanalyse = false,
+  isReanalysing = false,
+  onReanalyse,
   onOpenField,
 }: {
   report: IResumeAnalysisSnapshot;
   resumeJson: unknown;
   usageLabel?: string;
+  showReanalyse?: boolean;
+  isReanalysing?: boolean;
+  onReanalyse?: () => void;
   onOpenField: (target: IResolvedFinding) => void;
 }) {
   const [selectedFilter, setSelectedFilter] = useState<FindingFilterType>('all');
@@ -92,19 +101,60 @@ export function AnalysisReport({
   const activeFilter = counts[selectedFilter] > 0 ? selectedFilter : 'all';
   const filteredGroups = filterFindingGroups(groups, activeFilter);
 
+  const summaryParts: string[] = [];
+  if (counts.high > 0) {
+    summaryParts.push(`${counts.high} high`);
+  }
+  if (counts.medium > 0) {
+    summaryParts.push(`${counts.medium} medium`);
+  }
+  if (counts.low > 0) {
+    summaryParts.push(`${counts.low} low`);
+  }
+
   return (
     <div className="flex flex-col gap-6 pb-8">
-      <div className="flex items-baseline justify-between gap-4">
-        <div className="flex items-baseline gap-2">
-          <span className="text-5xl font-semibold tabular-nums">{report.score}</span>
-          <span className="text-muted-foreground">/ 100</span>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-baseline gap-2">
+            <span className="font-heading text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+              {report.score}
+            </span>
+            <span className="text-sm font-medium text-muted-foreground tabular-nums">/ 100</span>
+          </div>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {counts.all === 0
+              ? 'No wording or formatting issues found.'
+              : `${counts.all} ${counts.all === 1 ? 'finding' : 'findings'}${summaryParts.length > 0 ? ` · ${summaryParts.join(' · ')}` : ''}`}
+          </p>
         </div>
-        {usageLabel && <span className="text-sm text-muted-foreground">{usageLabel}</span>}
+
+        {(Boolean(usageLabel) || (showReanalyse && Boolean(onReanalyse))) && (
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            {showReanalyse && onReanalyse && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isReanalysing}
+                onClick={onReanalyse}
+              >
+                {isReanalysing ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <Icon icon={SparklesIcon} aria-hidden />
+                )}
+                Re-analyse
+              </Button>
+            )}
+            {usageLabel && (
+              <span className="text-xs text-muted-foreground tabular-nums">{usageLabel}</span>
+            )}
+          </div>
+        )}
       </div>
 
-      {groups.length === 0 ? (
-        <span className="text-muted-foreground">No issues found.</span>
-      ) : (
+      {groups.length > 0 && (
         <>
           <div
             role="group"
@@ -124,7 +174,7 @@ export function AnalysisReport({
                   key={id}
                   type="button"
                   size="sm"
-                  variant={isActive ? 'secondary' : 'outline'}
+                  variant={isActive ? 'default' : 'outline'}
                   aria-pressed={isActive}
                   onClick={() => setSelectedFilter(isActive && id !== 'all' ? 'all' : id)}
                 >
@@ -143,26 +193,35 @@ export function AnalysisReport({
             })}
           </div>
 
-          {filteredGroups.map((group) => (
-            <section key={group.sectionId} className="flex flex-col gap-3">
-              <h3 className="text-sm font-semibold text-muted-foreground">{group.title}</h3>
-              {group.findings.map(({ finding, resolved }, index) => {
-                const key = `${finding.source}-${finding.section_id}-${finding.issue}-${index}`;
-                const severity = getFindingSeverity(finding.issue);
+          <div className="flex flex-col gap-6">
+            {filteredGroups.map((group) => (
+              <section key={group.sectionId} className="flex flex-col gap-2.5">
+                <div className="flex items-baseline justify-between gap-2 px-1">
+                  <h3 className="text-sm font-medium text-foreground">{group.title}</h3>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {group.findings.length} {group.findings.length === 1 ? 'issue' : 'issues'}
+                  </span>
+                </div>
+                <div className="divide-y overflow-hidden rounded-2xl border bg-card">
+                  {group.findings.map(({ finding, resolved }, index) => {
+                    const key = `${finding.source}-${finding.section_id}-${finding.issue}-${index}`;
+                    const severity = getFindingSeverity(finding.issue);
 
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => onOpenField(resolved)}
-                    className="group flex flex-col gap-1 rounded-lg border p-4 text-left transition-colors hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-                  >
-                    <FindingBody resolved={resolved} severity={severity} fix={finding.fix} />
-                  </button>
-                );
-              })}
-            </section>
-          ))}
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => onOpenField(resolved)}
+                        className="group flex w-full flex-col gap-1.5 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+                      >
+                        <FindingBody resolved={resolved} severity={severity} fix={finding.fix} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
         </>
       )}
     </div>

@@ -2,7 +2,11 @@ export { splitHighlights } from './highlights';
 export { buildIdMap, type ILooseResumeJson } from './id-map';
 export { ISSUE_LABELS } from './labels';
 export { type ILintableResumeJson, lintResume, MAX_BULLET_CHARS } from './lint';
-export { MAX_LLM_FINDINGS, postProcessLlmFindings } from './post-process';
+export {
+  type IPostProcessResumeJson,
+  MAX_LLM_FINDINGS,
+  postProcessLlmFindings,
+} from './post-process';
 export {
   type ILlmFeedback,
   llmFeedbackSchema,

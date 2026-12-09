@@ -1,28 +1,34 @@
-import { RENDER_PDF_JOB_NAME, RENDER_QUEUE_NAME } from '@common/constants';
+import {
+  RENDER_PDF_JOB_NAME,
+  RENDER_PREVIEW_PDF_JOB_NAME,
+  RENDER_QUEUE_NAME,
+} from '@common/constants';
 import appConfig, { type IAppConfig } from '@config/app.config';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
-import { spawn } from 'child_process';
 import { Prisma } from 'db';
 import { mkdirSync } from 'fs';
 import * as fs from 'fs/promises';
 import path from 'path';
-import { IResumeJson, ResumeJsonSchema } from 'shared';
+import { ResumeJsonSchema } from 'shared';
 
 import { PrismaService } from '@/infra/database/prisma.service';
 import { S3Service } from '@/infra/storage/s3.service';
 
-import { IRenderPdfWorker } from '../types';
-import { getResumeTex } from './template';
+import {
+  IRenderPdfWorker,
+  IRenderPreviewPdfResult,
+  IRenderPreviewPdfWorker,
+  RenderQueueJobData,
+} from '../types';
+import { compileResumePdfBuffer, compileResumePdfToFile } from './compile-latex';
 
 @Injectable()
 @Processor(RENDER_QUEUE_NAME)
 export class RenderResumeProcessor extends WorkerHost {
   private readonly logger = new Logger(RenderResumeProcessor.name);
   private readonly renderOutputPath;
-  private readonly TEX_FILE_NAME = 'resume.tex';
-  private readonly PDF_FILE_NAME = 'resume.pdf';
 
   constructor(
     private readonly prisma: PrismaService,
@@ -44,25 +50,36 @@ export class RenderResumeProcessor extends WorkerHost {
     }
   }
 
-  async process({ name, data }: Job<IRenderPdfWorker>) {
+  async process({ name, data }: Job<RenderQueueJobData>): Promise<IRenderPreviewPdfResult | void> {
     switch (name) {
       case RENDER_PDF_JOB_NAME:
-        await this.renderPdf(data);
-        break;
+        await this.renderPdf(data as IRenderPdfWorker);
+        return;
+      case RENDER_PREVIEW_PDF_JOB_NAME:
+        return this.renderPreviewPdf(data as IRenderPreviewPdfWorker);
       default:
         this.logger.warn('Received job with unknown name: ' + name);
 
-        await this.updateJobStatus(data.workerId, { status: 'FAILED' });
+        if ('workerId' in data) {
+          await this.updateJobStatus(data.workerId, { status: 'FAILED' });
+        }
 
         throw new UnrecoverableError('Unknown job name');
     }
   }
 
+  private async renderPreviewPdf({
+    json,
+  }: IRenderPreviewPdfWorker): Promise<IRenderPreviewPdfResult> {
+    const parsedJson = ResumeJsonSchema.parse(json);
+    const pdfBuffer = await compileResumePdfBuffer(this.renderOutputPath, parsedJson);
+
+    return { pdfBase64: pdfBuffer.toString('base64') };
+  }
+
   private async renderPdf({ workerId }: IRenderPdfWorker) {
     try {
       await this.updateJobStatus(workerId, { status: 'IN_PROGRESS' });
-
-      const { workDir, texFilePath, pdfFilePath } = await this.initTempJobDirectory(workerId);
 
       const job = await this.prisma.resumeRenderWorker.findUnique({
         where: { id: workerId },
@@ -72,13 +89,8 @@ export class RenderResumeProcessor extends WorkerHost {
       });
 
       const parsedJson = ResumeJsonSchema.parse(job!.resume.json);
-
-      // already checked job existence in updateJobStatus
-      await this.writeLatexToFile(texFilePath, parsedJson);
-
-      await this.compilePdfLatex(workDir);
-
-      await this.verifyPdfExists(pdfFilePath);
+      const workDir = path.join(this.renderOutputPath, String(workerId));
+      const { pdfFilePath } = await compileResumePdfToFile(workDir, parsedJson);
 
       const storageKey = await this.uploadPdfAndGetStorageKey(workerId, pdfFilePath);
 
@@ -96,30 +108,6 @@ export class RenderResumeProcessor extends WorkerHost {
     }
   }
 
-  private async initTempJobDirectory(
-    workerId: number,
-  ): Promise<{ workDir: string; texFilePath: string; pdfFilePath: string }> {
-    const workDir = path.join(this.renderOutputPath, String(workerId));
-
-    await fs.mkdir(workDir, { recursive: true });
-
-    return {
-      workDir,
-      texFilePath: path.join(workDir, this.TEX_FILE_NAME),
-      pdfFilePath: path.join(workDir, this.PDF_FILE_NAME),
-    };
-  }
-
-  private async writeLatexToFile(texFilePath: string, json: IResumeJson): Promise<void> {
-    const latexSource = getResumeTex(json);
-    await fs.writeFile(texFilePath, latexSource, 'utf-8');
-    this.logger.debug(`Successfully wrote LaTeX source to file: ${texFilePath}`);
-  }
-
-  private async verifyPdfExists(pdfFilePath: string): Promise<void> {
-    await fs.access(pdfFilePath);
-  }
-
   private async uploadPdfAndGetStorageKey(workerId: number, pdfFilePath: string): Promise<string> {
     const fileBuffer = await fs.open(pdfFilePath);
     const readStream = fileBuffer.createReadStream();
@@ -128,7 +116,7 @@ export class RenderResumeProcessor extends WorkerHost {
     // therefore (% 1000); very little chances of collision
     const s3Key = `resume-${date.getMonth()}_${date.getDate()}_${date.getFullYear()}-${date.getHours()}-${date.getMinutes()}-${date.getSeconds()}-${workerId % 1000}.pdf`;
 
-    await this.s3Service.uploadFile(s3Key, readStream);
+    await this.s3Service.uploadFile(s3Key, readStream, 'application/pdf');
 
     this.logger.debug(`Successfully uploaded rendered PDF to S3 with key: ${s3Key}`);
 
@@ -155,45 +143,6 @@ export class RenderResumeProcessor extends WorkerHost {
     await this.prisma.resumeRenderWorker.update({
       where: { id: workerId },
       data,
-    });
-  }
-
-  private compilePdfLatex(workDir: string): Promise<void> {
-    const TIMEOUT_MS = 30000;
-
-    return new Promise((resolve, reject) => {
-      let timedOut = false;
-
-      const process = spawn('pdflatex', [
-        '-interaction=nonstopmode',
-        `-output-directory=${workDir}`,
-        this.TEX_FILE_NAME,
-      ]);
-
-      const timer = setTimeout(() => {
-        timedOut = true;
-        process.kill();
-      }, TIMEOUT_MS);
-
-      process.on('close', (code) => {
-        clearTimeout(timer);
-
-        if (timedOut) {
-          reject(new Error('pdf render timed out'));
-          return;
-        }
-
-        if (code === 0) {
-          resolve();
-        } else {
-          reject(new Error('Failed to compile PDF'));
-        }
-      });
-
-      process.on('error', (err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
     });
   }
 }

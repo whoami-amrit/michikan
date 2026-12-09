@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { toast } from '@/components/ui/toast';
+import { hasGuestResume } from '@/lib/guest-resume';
 import { API_PREFIX, getErrorToastContent, resetCurrentUser } from '@/lib/utils';
 
 export function LoginForm() {
@@ -37,7 +38,7 @@ export function LoginForm() {
       // will cause a page reload
       await ky.post(`${API_PREFIX}/auth/login`, { json: data });
       await resetCurrentUser();
-      await navigate('/resumes');
+      await navigate(hasGuestResume() ? '/resumes/new' : '/resumes');
     } catch (error) {
       toast.add({
         type: 'error',
