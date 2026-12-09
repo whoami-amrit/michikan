@@ -331,15 +331,6 @@ export default function ResumesPage() {
                     className="grow"
                   />
                   <SortableTableHead
-                    label="Jobs"
-                    field="jobs"
-                    activeSortBy={sortBy}
-                    activeOrder={order}
-                    onSort={onSort}
-                    align="right"
-                    className="w-20"
-                  />
-                  <SortableTableHead
                     label="Last Interaction"
                     field="lastInteraction"
                     activeSortBy={sortBy}
@@ -355,18 +346,13 @@ export default function ResumesPage() {
               >
                 {data.map((resume) => (
                   <TableRow
-                    className="hover:cursor-pointer"
+                    className="hover:cursor-pointer overflow-hidden"
                     onClick={() => {
                       void navigate(`/resumes/${resume.id}`);
                     }}
                     key={resume.id}
                   >
-                    <TableCell className="max-w-50 text-ellipsis overflow-hidden">
-                      {resume.name}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {!!resume.jobs.length ? resume.jobs.length : '-'}
-                    </TableCell>
+                    <TableCell className="text-ellipsis overflow-hidden">{resume.name}</TableCell>
                     <TableCell className="text-right">
                       <LastInteractionCell lastInteraction={resume.lastInteraction} />
                     </TableCell>

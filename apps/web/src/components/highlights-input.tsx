@@ -262,7 +262,7 @@ export function HighlightsInput({
     const textarea = event.currentTarget;
     const { selectionStart, selectionEnd } = textarea;
 
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
 
       if (row.text.trim().length === 0 && index === state.rows.length - 1) {

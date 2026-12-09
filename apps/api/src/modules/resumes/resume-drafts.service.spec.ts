@@ -20,7 +20,7 @@ import type { IAnalyzerJobData } from './analysis/types';
 import type { IExtractResumeJobData } from './extraction/types';
 import { DRAFT_TTL_MS, ResumeDraftsService } from './resume-drafts.service';
 import { ResumeService } from './resumes.service';
-import type { IRenderPdfWorker } from './types';
+import type { IRenderPreviewPdfResult, RenderQueueJobData } from './types';
 
 const mockCreateId = jest.fn(() => 'generated_cuid_123');
 
@@ -593,10 +593,11 @@ describe('ResumeDraftsService', () => {
       const resumeService = new ResumeService(
         prismaForResume,
         {} as S3Service,
-        {} as Queue<IRenderPdfWorker>,
+        {} as Queue<RenderQueueJobData, IRenderPreviewPdfResult | void>,
         {} as Queue<IAnalyzerJobData>,
         {} as IAppConfig,
         {} as AiQuotaService,
+        { host: '127.0.0.1', port: 6379 },
       );
 
       const resume = makeResumeRecord({ id: 88, userId: 12 });

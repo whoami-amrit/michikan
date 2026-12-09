@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
-import { Heart, Mail } from "lucide-react";
+import { FavouriteIcon, Mail01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/ui/icon";
 
 interface Props {
   title?: string;
@@ -34,7 +35,10 @@ const year = new Date().getFullYear();
         ) {
           localTheme = localStorage.getItem("theme");
         } else {
-          localStorage.setItem("theme", "system");
+          localTheme = "system";
+          if (typeof localStorage !== "undefined") {
+            localStorage.setItem("theme", "system");
+          }
         }
 
         if (localTheme === "system") {
@@ -57,7 +61,7 @@ const year = new Date().getFullYear();
   <body class="h-screen flex-col flex">
     <slot />
     <footer
-      class="w-full border-t bg-background py-12 text-sm text-muted-foreground"
+      class="relative z-10 w-full border-t bg-background py-12 text-sm text-muted-foreground"
     >
       <div
         class="max-w-6xl mx-auto flex flex-col items-center sm:items-start justify-between gap-4 px-6 sm:flex-row"
@@ -65,7 +69,8 @@ const year = new Date().getFullYear();
         <div class="flex flex-col gap-2 items-center sm:items-start">
           <p class="flex items-center gap-1.5 font-medium text-foreground">
             Built with{" "}
-            <Heart
+            <Icon
+              icon={FavouriteIcon}
               className="size-4 fill-red-500 text-red-500 animate-pulse"
             />{" "}
             and care by{" "}
@@ -84,22 +89,16 @@ const year = new Date().getFullYear();
           <div
             class="flex flex-wrap items-center justify-center gap-4 sm:gap-6"
           >
-            <a
-              href="/terms"
-              class="transition-colors hover:text-accent-foreground"
-            >
+            <a href="/blog" class="transition-colors hover:text-foreground">
+              Blog
+            </a>
+            <a href="/terms" class="transition-colors hover:text-foreground">
               Terms
             </a>
-            <a
-              href="/privacy"
-              class="transition-colors hover:text-accent-foreground"
-            >
+            <a href="/privacy" class="transition-colors hover:text-foreground">
               Privacy
             </a>
-            <a
-              href="/refund"
-              class="transition-colors hover:text-accent-foreground"
-            >
+            <a href="/refund" class="transition-colors hover:text-foreground">
               Refund Policy
             </a>
           </div>
@@ -110,7 +109,7 @@ const year = new Date().getFullYear();
               target="_blank"
               rel="noopener noreferrer"
               aria-label="GitHub Profile"
-              class="flex items-center gap-2 transition-colors hover:text-accent-foreground hover:fill-foreground fill-muted-foreground"
+              class="flex items-center gap-2 transition-colors hover:text-foreground hover:fill-foreground fill-muted-foreground"
             >
               <svg
                 class="size-4"
@@ -127,9 +126,9 @@ const year = new Date().getFullYear();
             <a
               href="mailto:support@michikan.dev"
               aria-label="Send Email"
-              class="flex items-center gap-2 transition-colors hover:text-accent-foreground"
+              class="flex items-center gap-2 transition-colors hover:text-foreground"
             >
-              <Mail className="size-4" />
+              <Icon icon={Mail01Icon} className="size-4" />
               <span>Email</span>
             </a>
           </div>

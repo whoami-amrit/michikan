@@ -3,14 +3,25 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   ANALYSER_QUEUE_NAME,
   RENDER_PDF_JOB_NAME,
+  RENDER_PREVIEW_PDF_JOB_NAME,
   RENDER_QUEUE_NAME,
   RESUME_ANALYZER_JOB_NAME,
 } from '@common/constants';
 import { QuotaExceededError } from '@common/errors/quota-exceeded.error';
 import appConfig, { type IAppConfig } from '@config/app.config';
+import valkeyConfig, { type IValkeyConfig } from '@config/valkey.config';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { JobsOptions, Queue } from 'bullmq';
+import {
+  ConflictException,
+  GatewayTimeoutException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  OnModuleDestroy,
+} from '@nestjs/common';
+import { JobsOptions, Queue, QueueEvents } from 'bullmq';
 import {
   AiRunKind,
   AiRunStatus,
@@ -28,6 +39,7 @@ import {
   IListResumesQueryDto,
   IQueueAnalysisResponse,
   IRenderStatusResponse,
+  IResumeJson,
   IResumeLastInteraction,
   IUpdateResumeDto,
   resumeAnalysisSnapshotSchema,
@@ -38,26 +50,50 @@ import { PrismaService } from '@/infra/database/prisma.service';
 import { S3Service } from '@/infra/storage/s3.service';
 
 import { IAnalysisReservation, IAnalyzerJobData } from './analysis/types';
-import { IRenderPdfWorker } from './types';
+import { IRenderPreviewPdfResult, RenderQueueJobData } from './types';
 
 const AUTO_ANALYSE_DEBOUNCE_MS = 60_000;
+const EPHEMERAL_RENDER_TIMEOUT_MS = 45_000;
+const EPHEMERAL_JOB_RETENTION_SECONDS = 60;
 const DEFAULT_RESUMES_QUERY: IListResumesQueryDto = {
   sortBy: 'lastInteraction',
   order: 'desc',
 };
 
 @Injectable()
-export class ResumeService {
+export class ResumeService implements OnModuleDestroy {
   private readonly logger = new Logger(ResumeService.name);
+  private renderQueueEvents: QueueEvents | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3Service: S3Service,
-    @InjectQueue(RENDER_QUEUE_NAME) private readonly renderQueue: Queue<IRenderPdfWorker>,
+    @InjectQueue(RENDER_QUEUE_NAME)
+    private readonly renderQueue: Queue<RenderQueueJobData, IRenderPreviewPdfResult | void>,
     @InjectQueue(ANALYSER_QUEUE_NAME) private readonly analyserQueue: Queue<IAnalyzerJobData>,
     @Inject(appConfig.KEY) private readonly config: IAppConfig,
     private readonly aiQuotaService: AiQuotaService,
+    @Inject(valkeyConfig.KEY) private readonly valkey: IValkeyConfig,
   ) {}
+
+  private getRenderQueueEvents(): QueueEvents {
+    this.renderQueueEvents ??= new QueueEvents(RENDER_QUEUE_NAME, {
+      connection: {
+        host: this.valkey.host,
+        port: this.valkey.port,
+      },
+    });
+
+    return this.renderQueueEvents;
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.renderQueueEvents) {
+      const events = this.renderQueueEvents;
+      this.renderQueueEvents = null;
+      await events.close();
+    }
+  }
 
   async create(userId: number, createResumeDto: ICreateResumeDto): Promise<Resume> {
     // todo: limit to 1 for free user?
@@ -399,6 +435,63 @@ export class ResumeService {
     }
   }
 
+  private async renderEphemeralPdf(json: IResumeJson): Promise<Buffer> {
+    const queueEvents = this.getRenderQueueEvents();
+    await queueEvents.waitUntilReady();
+
+    const job = await this.renderQueue.add(
+      RENDER_PREVIEW_PDF_JOB_NAME,
+      { json },
+      {
+        attempts: 1,
+        removeOnComplete: { age: EPHEMERAL_JOB_RETENTION_SECONDS },
+        removeOnFail: { age: EPHEMERAL_JOB_RETENTION_SECONDS },
+      },
+    );
+
+    try {
+      const result = await job.waitUntilFinished(queueEvents, EPHEMERAL_RENDER_TIMEOUT_MS);
+      if (
+        !result ||
+        typeof result !== 'object' ||
+        !('pdfBase64' in result) ||
+        typeof result.pdfBase64 !== 'string' ||
+        result.pdfBase64.length === 0
+      ) {
+        throw new InternalServerErrorException('Failed to render resume PDF');
+      }
+
+      return Buffer.from(result.pdfBase64, 'base64');
+    } catch (error) {
+      if (
+        error instanceof GatewayTimeoutException ||
+        error instanceof InternalServerErrorException
+      ) {
+        throw error;
+      }
+
+      if (error instanceof Error && /timed out/i.test(error.message)) {
+        throw new GatewayTimeoutException('Resume rendering timed out. Please try again.');
+      }
+
+      this.logger.error(
+        'Failed to render ephemeral resume PDF',
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new InternalServerErrorException('Failed to render resume PDF');
+    } finally {
+      await job.remove().catch(() => undefined);
+    }
+  }
+
+  renderGuestPdf(json: IResumeJson): Promise<Buffer> {
+    return this.renderEphemeralPdf(json);
+  }
+
+  renderPreviewPdf(json: IResumeJson): Promise<Buffer> {
+    return this.renderEphemeralPdf(json);
+  }
+
   async renderPdf(resumeId: number, userId: number): Promise<ICreateRenderWorkerResponse> {
     // todo: limit to 5 per week
     const resume = await this.prisma.resume.findUnique({
@@ -421,7 +514,9 @@ export class ResumeService {
         status: previousSuccessJob.status,
         downloadUrl: await this.s3Service.getObjectSignedUrl(
           previousSuccessJob.storageKey!,
-          'filename',
+          'attachment',
+          undefined,
+          'application/pdf',
         ),
       };
     }
@@ -458,6 +553,7 @@ export class ResumeService {
         userId,
         status: 'COMPLETED',
       },
+      orderBy: { createdAt: 'desc' },
     });
 
     return previousJob?.sourceHash === latestSourceHash && previousJob.storageKey
@@ -477,8 +573,36 @@ export class ResumeService {
     return {
       ...renderJob,
       ...(renderJob.status === 'COMPLETED' && renderJob.storageKey
-        ? { downloadUrl: await this.s3Service.getObjectSignedUrl(renderJob.storageKey, 'filename') }
+        ? {
+            downloadUrl: await this.s3Service.getObjectSignedUrl(
+              renderJob.storageKey,
+              'attachment',
+              undefined,
+              'application/pdf',
+            ),
+          }
         : {}),
     };
+  }
+
+  async getRenderedPdfBuffer(
+    workerId: number,
+    userId: number,
+  ): Promise<{ buffer: Buffer; resumeName: string }> {
+    const renderJob = await this.prisma.resumeRenderWorker.findUnique({
+      where: { id: workerId, userId },
+      include: { resume: { select: { name: true } } },
+    });
+
+    if (!renderJob) {
+      throw new NotFoundException('Render job not found');
+    }
+
+    if (renderJob.status !== 'COMPLETED' || !renderJob.storageKey) {
+      throw new ConflictException('Rendered PDF is not ready yet');
+    }
+
+    const buffer = await this.s3Service.getObjectBuffer(renderJob.storageKey);
+    return { buffer, resumeName: renderJob.resume.name };
   }
 }

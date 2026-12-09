@@ -18,11 +18,16 @@ export class S3Service {
     private readonly config: ConfigType<typeof awsConfig>,
   ) {}
 
-  async uploadFile(key: string, fileStream: ReadStream): Promise<{ bucket: string; key: string }> {
+  async uploadFile(
+    key: string,
+    fileStream: ReadStream,
+    contentType?: string,
+  ): Promise<{ bucket: string; key: string }> {
     const command = new PutObjectCommand({
       Bucket: this.config.bucket,
       Key: key,
       Body: fileStream,
+      ...(contentType ? { ContentType: contentType } : {}),
     });
 
     await this.s3Client.send(command);
@@ -32,13 +37,15 @@ export class S3Service {
 
   async getObjectSignedUrl(
     key: string,
-    responseDisposition: 'filename' | 'attachment',
+    responseDisposition: 'inline' | 'attachment' | (string & {}),
     expiresInSeconds = 600, // 10 minutes
+    responseContentType?: string,
   ): Promise<string> {
     const command = new GetObjectCommand({
       Bucket: this.config.bucket,
       Key: key,
       ResponseContentDisposition: responseDisposition,
+      ...(responseContentType ? { ResponseContentType: responseContentType } : {}),
     });
 
     return getSignedUrl(this.s3Client, command, { expiresIn: expiresInSeconds });
