@@ -9,17 +9,26 @@ import {
   Header,
   HttpCode,
   HttpStatus,
+  Optional,
   Param,
   ParseIntPipe,
   Patch,
   Post,
   Query,
+  Req,
   StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import {
   CreateResumeSchema,
   IGetResumesResponse,
+  IGuestAnalysisConfigResponse,
+  IGuestAnalysisResponse,
+  IGuestExtractResumeResponse,
   IQueueAnalysisResponse,
   ListResumesQuerySchema,
   ResumeJsonSchema,
@@ -27,6 +36,9 @@ import {
 } from 'shared';
 import { z } from 'zod';
 
+import { GuestAnalysisService } from './analysis/guest-analysis.service';
+import { MAX_RESUME_FILE_BYTES } from './extraction/file-validator';
+import { GuestExtractionService } from './extraction/guest-extraction.service';
 import { ResumeService } from './resumes.service';
 
 class CreateResumeDto extends createZodDto(CreateResumeSchema) {}
@@ -46,9 +58,50 @@ function getInlinePdfFilename(resumeName?: string): string {
   return `${slug.length > 0 ? slug : 'resume'}.pdf`;
 }
 
+function getClientIp(request: Request): string {
+  const cfIp = request.headers['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim().length > 0) {
+    return cfIp.trim();
+  }
+
+  const forwardedFor = request.headers['x-forwarded-for'];
+  if (typeof forwardedFor === 'string' && forwardedFor.trim().length > 0) {
+    const firstIp = forwardedFor.split(',')[0]?.trim();
+    if (firstIp) {
+      return firstIp;
+    }
+  } else if (Array.isArray(forwardedFor) && forwardedFor.length > 0) {
+    const firstIp = forwardedFor[0]?.split(',')[0]?.trim();
+    if (firstIp) {
+      return firstIp;
+    }
+  }
+
+  const realIp = request.headers['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim().length > 0) {
+    return realIp.trim();
+  }
+
+  if (request.ip && request.ip.trim().length > 0) {
+    return request.ip.trim();
+  }
+
+  if (request.socket?.remoteAddress && request.socket.remoteAddress.trim().length > 0) {
+    return request.socket.remoteAddress.trim();
+  }
+
+  return 'unknown';
+}
+
 @Controller('resumes')
 export class ResumeController {
-  constructor(private readonly resumeService: ResumeService) {}
+  constructor(
+    private readonly resumeService: ResumeService,
+    @Optional()
+    private readonly guestExtractionService?: GuestExtractionService,
+    @Optional()
+    private readonly guestAnalysisService?: GuestAnalysisService,
+  ) {}
 
   @Post('preview')
   @HttpCode(HttpStatus.OK)
@@ -69,6 +122,65 @@ export class ResumeController {
       type: 'application/pdf',
       disposition: 'inline; filename="resume.pdf"',
     });
+  }
+
+  @Public()
+  @Post('guest/extract')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_RESUME_FILE_BYTES } }))
+  extractGuestResume(
+    @Req() request: Request,
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<IGuestExtractResumeResponse> {
+    if (!this.guestExtractionService) {
+      throw new Error('GuestExtractionService is not configured');
+    }
+
+    return this.guestExtractionService.startExtraction(getClientIp(request), file);
+  }
+
+  @Public()
+  @Get('guest/extract/:jobId')
+  getGuestExtraction(@Param('jobId') jobId: string): Promise<IGuestExtractResumeResponse> {
+    if (!this.guestExtractionService) {
+      throw new Error('GuestExtractionService is not configured');
+    }
+
+    return this.guestExtractionService.getExtraction(jobId);
+  }
+
+  @Public()
+  @Get('guest/analysis/config')
+  getGuestAnalysisConfig(): Promise<IGuestAnalysisConfigResponse> {
+    if (!this.guestAnalysisService) {
+      throw new Error('GuestAnalysisService is not configured');
+    }
+
+    return this.guestAnalysisService.getConfig();
+  }
+
+  @Public()
+  @Post('guest/analysis')
+  @HttpCode(HttpStatus.ACCEPTED)
+  startGuestAnalysis(
+    @Req() request: Request,
+    @Body() body: RenderResumeJsonDto,
+  ): Promise<IGuestAnalysisResponse> {
+    if (!this.guestAnalysisService) {
+      throw new Error('GuestAnalysisService is not configured');
+    }
+
+    return this.guestAnalysisService.startAnalysis(getClientIp(request), body.json);
+  }
+
+  @Public()
+  @Get('guest/analysis/:jobId')
+  getGuestAnalysis(@Param('jobId') jobId: string): Promise<IGuestAnalysisResponse> {
+    if (!this.guestAnalysisService) {
+      throw new Error('GuestAnalysisService is not configured');
+    }
+
+    return this.guestAnalysisService.getAnalysis(jobId);
   }
 
   @Get('worker/:id/pdf')

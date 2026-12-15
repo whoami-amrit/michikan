@@ -37,15 +37,14 @@ const legalLinks = [
   description={entry.data.description}
 >
   <Navbar />
-  <main class="mx-auto grow w-full max-w-3xl px-6 py-14">
+  <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-3xl flex-1 px-6 py-14">
     <header class="mb-10 space-y-4 border-b border-border pb-8">
-      <p class="text-sm font-semibold text-muted-foreground">Legal</p>
       <h1 class="font-heading text-4xl font-semibold tracking-tight">
         {entry.data.title}
       </h1>
-      <p class="text-muted-foreground">{entry.data.description}</p>
+      <p class="text-muted-foreground [text-wrap:pretty]">{entry.data.description}</p>
       <div
-        class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+        class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground"
       >
         <span>Effective: {formatDate(entry.data.effectiveDate)}</span>
         <span>Last updated: {formatDate(entry.data.lastUpdated)}</span>
@@ -61,8 +60,8 @@ const legalLinks = [
               aria-current={item.slug === slug ? "page" : undefined}
               class={
                 item.slug === slug
-                  ? "font-medium text-foreground underline underline-offset-4"
-                  : "text-muted-foreground transition-colors hover:text-foreground"
+                  ? "rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  : "rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               }
             >
               {item.label}
@@ -72,7 +71,7 @@ const legalLinks = [
       </nav>
     </header>
 
-    <article class="typeset max-w-none">
+    <article class="typeset typeset--legal max-w-none">
       <Content />
     </article>
   </main>

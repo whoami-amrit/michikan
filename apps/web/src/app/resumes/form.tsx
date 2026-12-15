@@ -159,7 +159,7 @@ type ResumeFormProps =
       onBeforeSubmit?: never;
       onPublish?: never;
       onSubmitValid: (validData: ICreateResumeDto) => void | Promise<void>;
-      autoTriggerValidation?: never;
+      autoTriggerValidation?: boolean;
       footerLeft?: ReactNode;
       footerRightExtra?: ReactNode;
       submitLabel?: string;
@@ -1325,7 +1325,7 @@ export function ResumeForm({
   }, [hydrationKey, initialValues, reset, type]);
 
   useEffect(() => {
-    if (type !== 'draft' || !autoTriggerValidation) {
+    if ((type !== 'draft' && type !== 'guest') || !autoTriggerValidation) {
       return;
     }
 

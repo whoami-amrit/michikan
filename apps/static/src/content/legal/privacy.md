@@ -119,6 +119,6 @@ We may update this Privacy Policy as Michikan evolves. We will update the "Last 
 
 For privacy questions, data-export requests, deletion requests, or grievance inquiries:
 
-**Amrit Kashyap (Michikan)**
-Email: [support@michikan.dev](mailto:support@michikan.dev)
-Website: [https://www.michikan.dev](https://www.michikan.dev)
+- **Amrit Kashyap (Michikan)**
+- Email: [support@michikan.dev](mailto:support@michikan.dev)
+- Website: [https://www.michikan.dev](https://www.michikan.dev)
