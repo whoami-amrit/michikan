@@ -1,6 +1,6 @@
 import { EXTRACT_RESUME_JOB_NAME, RESUME_EXTRACT_QUEUE_NAME } from '@common/constants';
 import { InjectQueue } from '@nestjs/bullmq';
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createId } from '@paralleldrive/cuid2';
 import type { Queue } from 'bullmq';
 import { AiRunKind, Prisma, Resume, ResumeDraft, ResumeExtractionStatus } from 'db';
@@ -22,35 +22,11 @@ import { AiQuotaService } from '@/infra/ai/ai-quota.service';
 import { PrismaService } from '@/infra/database/prisma.service';
 import { S3Service } from '@/infra/storage/s3.service';
 
-import { validateDocxBuffer } from './extraction/docx-extractor';
-import {
-  detectFileMime,
-  InvalidResumeFileError,
-  MAX_RESUME_FILE_BYTES,
-  type SupportedResumeMime,
-} from './extraction/file-validator';
-import { getPdfPageCount } from './extraction/pdf-helper';
 import type { IExtractResumeJobData } from './extraction/types';
+import { validateAndDetectResumeFile } from './extraction/validate-resume-file';
 import { ResumeService } from './resumes.service';
 
 export const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const MAX_DRAFT_NAME_LENGTH = 50;
-
-function sanitizeFilenameToDraftName(filename?: string | null): string {
-  if (!filename) {
-    return 'Untitled';
-  }
-
-  const basename = filename.split(/[\\/]/).pop() ?? '';
-  const withoutExtension = basename.trim().replace(/\.[^/.]+$/, '');
-  const collapsed = withoutExtension.replace(/\s+/g, ' ').trim();
-
-  if (!collapsed) {
-    return 'Untitled';
-  }
-
-  return collapsed.slice(0, MAX_DRAFT_NAME_LENGTH).trim() || 'Untitled';
-}
 
 /**
  * Manages persisted resume drafts and transactional promotion into saved resumes.
@@ -77,7 +53,7 @@ export class ResumeDraftsService {
     file: Express.Multer.File | undefined,
   ): Promise<IExtractResumeDraftResponse> {
     const { buffer, mimeType, originalFilename, sourceFilename, draftName } =
-      await this.validateAndDetectResumeFile(file);
+      await validateAndDetectResumeFile(file);
 
     const aiRun = await this.aiQuotaService.withUserLock(userId, (tx) =>
       this.aiQuotaService.reserve(userId, AiRunKind.RESUME_EXTRACTION, tx),
@@ -274,61 +250,6 @@ export class ResumeDraftsService {
     if (result.count === 0) {
       throw new NotFoundException('Draft not found');
     }
-  }
-
-  private async validateAndDetectResumeFile(file: Express.Multer.File | undefined): Promise<{
-    buffer: Buffer;
-    mimeType: SupportedResumeMime;
-    originalFilename: string;
-    sourceFilename: string | null;
-    draftName: string;
-  }> {
-    if (!file || !Buffer.isBuffer(file.buffer)) {
-      throw new BadRequestException('File is required');
-    }
-
-    if (
-      typeof file.size !== 'number' ||
-      !Number.isFinite(file.size) ||
-      file.size <= 0 ||
-      file.buffer.length === 0
-    ) {
-      throw new BadRequestException('Empty file is not allowed');
-    }
-
-    if (file.size > MAX_RESUME_FILE_BYTES || file.buffer.length > MAX_RESUME_FILE_BYTES) {
-      throw new BadRequestException(
-        `File exceeds maximum allowed size of ${MAX_RESUME_FILE_BYTES} bytes`,
-      );
-    }
-
-    const mimeType = detectFileMime(file.buffer);
-    if (!mimeType) {
-      throw new BadRequestException('Unsupported or invalid resume file format');
-    }
-
-    try {
-      if (mimeType === 'application/pdf') {
-        await getPdfPageCount(file.buffer);
-      } else if (
-        mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      ) {
-        await validateDocxBuffer(file.buffer);
-      }
-    } catch (error) {
-      if (error instanceof InvalidResumeFileError) {
-        throw new BadRequestException(error.message);
-      }
-      throw error;
-    }
-
-    return {
-      buffer: file.buffer,
-      mimeType,
-      originalFilename: file.originalname || 'resume',
-      sourceFilename: file.originalname || null,
-      draftName: sanitizeFilenameToDraftName(file.originalname),
-    };
   }
 
   private async compensateFailedExtraction(

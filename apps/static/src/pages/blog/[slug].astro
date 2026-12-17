@@ -3,6 +3,7 @@ import { getCollection, render, type CollectionEntry } from "astro:content";
 
 import Navbar from "@/components/site/navbar.astro";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import Layout from "@/layouts/Layout.astro";
 
 type Props = {
@@ -19,39 +20,95 @@ export async function getStaticPaths() {
 
 const { post } = Astro.props as Props;
 const { Content } = await render(post);
+
+const appUrl =
+  import.meta.env.PUBLIC_APP_URL ??
+  (import.meta.env.DEV ? "http://localhost:5173" : "https://app.michikan.dev");
+
+const wordCount = (post.body ?? "").trim().split(/\s+/).filter(Boolean).length;
+const readingMinutes = Math.max(1, Math.ceil(wordCount / 200));
+
+const formattedDate = post.data.date.toLocaleDateString("en-US", {
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+  timeZone: "UTC",
+});
 ---
 
 <Layout
   title={`${post.data.title} — Michikan Blog`}
   description={post.data.description}
+  ogType="article"
 >
   <Navbar />
-  <main class="mx-auto w-full max-w-3xl px-6 py-14">
+  <main
+    id="main-content"
+    tabindex="-1"
+    class="mx-auto w-full max-w-2xl flex-1 px-6 py-14"
+  >
+    <a
+      href="/blog"
+      class="mb-6 inline-flex items-center gap-1.5 rounded-sm py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span aria-hidden="true">←</span>
+      All posts
+    </a>
+
     <header class="mb-8 space-y-4">
       <div class="flex flex-wrap items-center gap-2">
         {
           (post.data.tags ?? []).map((tag) => (
-            <Badge variant="outline">{tag}</Badge>
+            <Badge variant="secondary">{tag}</Badge>
           ))
         }
       </div>
       <h1 class="font-heading text-4xl font-semibold tracking-tight">
         {post.data.title}
       </h1>
-      <p class="text-muted-foreground">{post.data.description}</p>
-      <p class="text-xs text-muted-foreground">
-        {
-          post.data.date.toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })
-        }
+      <p class="text-muted-foreground [text-wrap:pretty]">
+        {post.data.description}
       </p>
+      <div
+        class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground"
+      >
+        <span>By Amrit Kashyap</span>
+        <span aria-hidden="true">·</span>
+        <time datetime={post.data.date.toISOString()}>{formattedDate}</time>
+        <span aria-hidden="true">·</span>
+        <span>{readingMinutes} min read</span>
+      </div>
     </header>
 
-    <article class="typeset max-w-[37em]">
+    <article class="typeset max-w-none">
       <Content />
     </article>
+
+    <nav
+      aria-label="Post navigation"
+      class="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-8"
+    >
+      <a
+        href="/blog"
+        class="inline-flex items-center gap-1.5 rounded-sm py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span aria-hidden="true">←</span>
+        All posts
+      </a>
+      <div class="flex flex-wrap items-center gap-3">
+        <a
+          href="/#try-workspace"
+          class={buttonVariants({ variant: "default", size: "default" })}
+        >
+          Try the live resume builder
+        </a>
+        <a
+          href={`${appUrl}/signup`}
+          class={buttonVariants({ variant: "outline", size: "default" })}
+        >
+          Create Free Account
+        </a>
+      </div>
+    </nav>
   </main>
 </Layout>

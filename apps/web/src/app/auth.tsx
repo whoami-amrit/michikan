@@ -31,6 +31,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { hasGuestResume } from '@/lib/guest-resume';
 import { api, CURRENT_USER_KEY, getErrorToastContent, resetCurrentUser } from '@/lib/utils';
 
 const RESEND_OTP_COOLDOWN = 60;
@@ -96,7 +97,7 @@ export const VerifyEmailPage = () => {
     event.preventDefault();
     trigger()
       .then(() => resetCurrentUser())
-      .then(() => navigate('/resumes'))
+      .then(() => navigate(hasGuestResume() ? '/resumes/new' : '/resumes'))
       .catch((error) => {
         toast.add({
           type: 'error',
@@ -106,7 +107,7 @@ export const VerifyEmailPage = () => {
   };
 
   if (user?.verified) {
-    return <Navigate to="/resumes" replace />;
+    return <Navigate to={hasGuestResume() ? '/resumes/new' : '/resumes'} replace />;
   }
 
   return (

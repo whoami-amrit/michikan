@@ -1,0 +1,38 @@
+---
+interface Props {
+  class?: string;
+}
+
+const { class: className = "" } = Astro.props;
+---
+
+<div
+  aria-hidden="true"
+  class:list={[
+    "pointer-events-none fixed inset-0 z-0 overflow-hidden select-none",
+    className,
+  ]}
+>
+  <div class="absolute inset-x-0 top-16 border-b border-border/45"></div>
+  <div class="relative mx-auto h-full w-full max-w-6xl border-x border-border/45">
+    <span
+      class="absolute -top-px -left-2.5 h-px w-5 bg-foreground/15"
+    ></span>
+    <span
+      class="absolute top-16 -left-2.5 h-px w-5 -translate-y-px bg-foreground/20"
+    ></span>
+    <span
+      class="absolute top-[calc(4rem-0.625rem)] -left-px h-5 w-px bg-foreground/20"
+    ></span>
+
+    <span
+      class="absolute -top-px -right-2.5 h-px w-5 bg-foreground/15"
+    ></span>
+    <span
+      class="absolute top-16 -right-2.5 h-px w-5 -translate-y-px bg-foreground/20"
+    ></span>
+    <span
+      class="absolute top-[calc(4rem-0.625rem)] -right-px h-5 w-px bg-foreground/20"
+    ></span>
+  </div>
+</div>

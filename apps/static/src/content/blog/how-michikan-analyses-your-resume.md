@@ -1,8 +1,8 @@
 ---
-title: "How Michikan Analyses Your Resume (And What's Coming on December 1)"
-description: "A walkthrough of Michikan's live editor linter, 0-100 analysis score, severity filters, and click-to-jump fixes, plus a look ahead to v1.0 on December 1."
+title: "How Michikan Analyses Your Resume"
+description: "A walkthrough of Michikan's live editor linter, 0-100 analysis score, severity filters, and click-to-jump fixes in v1.0."
 date: 2026-11-26
-tags: ["Resume Analysis", "Linter", "Release 1.0", "Resumes", "Product"]
+tags: ["Resume Analysis", "Linter", "Resumes", "v1.0"]
 ---
 
 Most AI resume feedback shares the same flaw: you paste in a draft and get back a wall of polite paragraphs, generic advice to "quantify your impact," and rewritten bullets that no longer sound like your actual work.
@@ -62,8 +62,8 @@ Your resume contains personal career history, so AI analysis runs with data coll
 
 On the **Free** plan, you get unlimited resumes, unlimited LaTeX PDF downloads, unlimited live editor linting, job tracking, and **10 lifetime AI analysis runs**. If you are iterating daily across multiple tailored resumes, **Pro** is **$5/month** and gives you **100 AI analysis runs per UTC day** along with optional auto-analysis on save.
 
-## Michikan 1.0 arrives December 1
+## Try Michikan v1.0 today
 
-Everything described above is live today. On **December 1**, Michikan officially hits **v1.0**.
+Everything described above is live in **Michikan v1.0**.
 
-If you want to try the new analysis workflow before then, [create a free account](https://app.michikan.dev/signup) or [inspect the code on GitHub](https://github.com/whoami-amrit/michikan). If you run out of free AI runs before v1.0 checkout goes live and want early Pro access, [send me an email](mailto:support@michikan.dev?subject=Michikan%20Pro%20Early%20Access) and I will get you set up.
+Test the workflow right away in the [live resume builder sandbox](https://www.michikan.dev/#try-workspace), [create a free account](https://app.michikan.dev/signup) (includes 10 lifetime AI runs, unlimited resumes, unlimited LaTeX PDF downloads, and unlimited live editor linting), or [inspect the code on GitHub](https://github.com/whoami-amrit/michikan). Whenever you need daily iterations across multiple resumes, you can upgrade to **Pro** ($5/month for 100 AI runs per UTC day and optional auto-analysis on save) directly inside **Account** settings.

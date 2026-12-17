@@ -1,11 +1,12 @@
 import {
   CLEANUP_EXPIRED_DRAFTS_JOB_NAME,
+  EXTRACT_GUEST_RESUME_JOB_NAME,
   EXTRACT_RESUME_JOB_NAME,
   RESUME_EXTRACT_QUEUE_NAME,
 } from '@common/constants';
 import aiConfig, { type IAIConfig } from '@config/ai.config';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import { AiRunStatus, ResumeExtractionError, ResumeExtractionStatus } from 'db';
 
@@ -18,6 +19,7 @@ import { S3Service } from '@/infra/storage/s3.service';
 
 import { extractDocxContent } from './docx-extractor';
 import { InvalidResumeFileError, type SupportedResumeMime } from './file-validator';
+import { GuestExtractionStore } from './guest-extraction.store';
 import { extractPdfMetadata } from './pdf-helper';
 import {
   buildHarvestedLinksBlock,
@@ -30,7 +32,11 @@ import {
   RESUME_EXTRACTION_SCHEMA_NAME,
 } from './resume-extraction.zod';
 import { normalizeExtractedResume } from './resume-normalizer';
-import type { IExtractResumeJobData } from './types';
+import type {
+  ExtractQueueJobData,
+  IExtractGuestResumeJobData,
+  IExtractResumeJobData,
+} from './types';
 
 export const RESUME_EXTRACTION_MODEL = 'openai/gpt-6-luna';
 export const RESUME_EXTRACTION_TIMEOUT_MS = 45_000;
@@ -159,14 +165,19 @@ export class ExtractResumeProcessor extends WorkerHost {
     private readonly s3Service: S3Service,
     @Inject(aiConfig.KEY)
     private readonly aiCfg: IAIConfig,
+    @Optional()
+    private readonly guestExtractionStore?: GuestExtractionStore,
   ) {
     super();
   }
 
-  async process(job: Job<IExtractResumeJobData>): Promise<void> {
+  async process(job: Job<ExtractQueueJobData>): Promise<void> {
     switch (job.name) {
       case EXTRACT_RESUME_JOB_NAME:
-        await this.handleExtractResume(job);
+        await this.handleExtractResume(job as Job<IExtractResumeJobData>);
+        break;
+      case EXTRACT_GUEST_RESUME_JOB_NAME:
+        await this.handleExtractGuestResume(job as Job<IExtractGuestResumeJobData>);
         break;
       case CLEANUP_EXPIRED_DRAFTS_JOB_NAME:
         await this.handleCleanupExpiredDrafts();
@@ -291,9 +302,87 @@ export class ExtractResumeProcessor extends WorkerHost {
     }
   }
 
+  private async handleExtractGuestResume(job: Job<IExtractGuestResumeJobData>): Promise<void> {
+    const { jobId, s3Key, mimeType, originalFilename } = job.data;
+
+    if (!this.guestExtractionStore) {
+      throw new UnrecoverableError('GuestExtractionStore is not configured');
+    }
+
+    const existing = await this.guestExtractionStore.getJob(jobId);
+    if (!existing) {
+      const errorString = `No guest extraction job state found for jobId ${jobId}`;
+      this.logger.error(errorString);
+      throw new UnrecoverableError(errorString);
+    }
+
+    if (existing.status === ResumeExtractionStatus.DONE) {
+      this.logger.warn(`Guest extraction job ${jobId} already succeeded, skipping duplicate job`);
+      return;
+    }
+
+    try {
+      await this.guestExtractionStore.updateJob(jobId, {
+        status: ResumeExtractionStatus.PROCESSING,
+        extractionError: null,
+      });
+
+      const buffer = await this.s3Service.getObjectBuffer(s3Key);
+      const { user, plugins, sourceTextForRecall } = await buildExtractionInput(
+        buffer,
+        mimeType,
+        originalFilename,
+      );
+
+      const { data } = await this.aiService.generateJson({
+        apiKey: this.aiCfg.openRouterOcrApiKey,
+        model: RESUME_EXTRACTION_MODEL,
+        reasoning: { effort: 'none' },
+        temperature: null,
+        timeoutMs: RESUME_EXTRACTION_TIMEOUT_MS,
+        maxTokens: RESUME_EXTRACTION_MAX_TOKENS,
+        system: RESUME_EXTRACTION_SYSTEM_PROMPT,
+        user,
+        schemaName: RESUME_EXTRACTION_SCHEMA_NAME,
+        jsonSchema: RESUME_EXTRACTION_JSON_SCHEMA,
+        zodSchema: RawLlmResumeExtractionSchema,
+        ...(plugins ? { plugins } : {}),
+      });
+
+      const normalized = normalizeExtractedResume(data, {
+        sourceFilename: originalFilename,
+        sourceTextForRecall,
+      });
+
+      await this.guestExtractionStore.updateJob(jobId, {
+        status: ResumeExtractionStatus.DONE,
+        extractionError: null,
+        name: normalized.name,
+        json: normalized.json,
+        unclassified: normalized.unclassified,
+        warnings: normalized.warnings,
+      });
+
+      await this.deleteTempObjectBestEffort(s3Key);
+    } catch (error) {
+      this.logger.error(
+        `Failed to extract guest resume for job ${jobId}: ${String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+
+      if (error instanceof AiFatalError || error instanceof InvalidResumeFileError) {
+        const unrecoverableError = new UnrecoverableError(error.message);
+        unrecoverableError.cause = error;
+        throw unrecoverableError;
+      }
+
+      throw error;
+    }
+  }
+
   @OnWorkerEvent('failed')
-  async onFailed(job: Job<IExtractResumeJobData> | undefined, error: Error): Promise<void> {
-    if (job?.name !== EXTRACT_RESUME_JOB_NAME) {
+  async onFailed(job: Job<ExtractQueueJobData> | undefined, error: Error): Promise<void> {
+    if (job?.name !== EXTRACT_RESUME_JOB_NAME && job?.name !== EXTRACT_GUEST_RESUME_JOB_NAME) {
       return;
     }
 
@@ -304,7 +393,36 @@ export class ExtractResumeProcessor extends WorkerHost {
       return;
     }
 
-    const { aiRunId, draftId, s3Key } = job.data;
+    if (job.name === EXTRACT_GUEST_RESUME_JOB_NAME) {
+      const { jobId, s3Key, clientIp } = job.data as IExtractGuestResumeJobData;
+
+      await this.deleteTempObjectBestEffort(s3Key);
+
+      if (this.guestExtractionStore) {
+        try {
+          await this.guestExtractionStore.releaseRateLimit(clientIp);
+        } catch (releaseError) {
+          this.logger.error(
+            `Failed to release guest extraction rate limit for job ${jobId}: ${String(releaseError)}`,
+          );
+        }
+
+        try {
+          await this.guestExtractionStore.updateJob(jobId, {
+            status: ResumeExtractionStatus.FAILED,
+            extractionError: toExtractionError(error),
+          });
+        } catch (updateError) {
+          this.logger.error(
+            `Failed to mark guest extraction job ${jobId} as FAILED: ${String(updateError)}`,
+          );
+        }
+      }
+
+      return;
+    }
+
+    const { aiRunId, draftId, s3Key } = job.data as IExtractResumeJobData;
 
     await this.deleteTempObjectBestEffort(s3Key);
 

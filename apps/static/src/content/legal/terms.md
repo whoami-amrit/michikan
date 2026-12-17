@@ -127,6 +127,6 @@ We may update these Terms from time to time. When we do, we will update the "Las
 
 Questions about these Terms can be sent to:
 
-**Amrit Kashyap (Michikan)**
-Email: [support@michikan.dev](mailto:support@michikan.dev)
-Website: [https://www.michikan.dev](https://www.michikan.dev)
+- **Amrit Kashyap (Michikan)**
+- Email: [support@michikan.dev](mailto:support@michikan.dev)
+- Website: [https://www.michikan.dev](https://www.michikan.dev)

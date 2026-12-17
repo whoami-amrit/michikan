@@ -1,0 +1,80 @@
+---
+import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
+import Navbar from "@/components/site/navbar.astro";
+import { buttonVariants } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import Layout from "../layouts/Layout.astro";
+
+const appUrl =
+  import.meta.env.PUBLIC_APP_URL ??
+  (import.meta.env.DEV ? "http://localhost:5173" : "https://app.michikan.dev");
+---
+
+<Layout
+  title="Page Not Found — Michikan"
+  description="The requested page could not be found on Michikan."
+>
+  <Navbar />
+  <main
+    id="main-content"
+    tabindex="-1"
+    class="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-20"
+  >
+    <div class="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+      <div
+        class="flex items-center gap-2 border-b border-border bg-muted/40 px-6 py-3"
+      >
+        <span
+          class="size-2 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400"
+          aria-hidden="true"></span>
+        <span class="font-mono text-xs text-muted-foreground tabular-nums">
+          HTTP 404 · Route not found
+        </span>
+      </div>
+
+      <div class="space-y-6 p-6 sm:p-8">
+        <div class="space-y-2.5">
+          <h1
+            class="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+          >
+            This page does not exist
+          </h1>
+          <p class="max-w-[58ch] text-sm leading-relaxed text-muted-foreground [text-wrap:pretty] sm:text-base">
+            The URL you followed may have moved or been mistyped. Jump back to
+            the home page, check pricing, read the blog, or open the live resume
+            builder.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="/" class={buttonVariants({ variant: "default", size: "lg" })}>
+            Home
+          </a>
+          <a
+            href="/#pricing"
+            class={buttonVariants({ variant: "outline", size: "lg" })}
+          >
+            Pricing
+          </a>
+          <a
+            href="/blog"
+            class={buttonVariants({ variant: "outline", size: "lg" })}
+          >
+            Blog
+          </a>
+          <a
+            href={`${appUrl}/try`}
+            class={buttonVariants({ variant: "outline", size: "lg" })}
+          >
+            Live Builder
+            <Icon
+              icon={ArrowUpRight01Icon}
+              className="size-4"
+              aria-hidden="true"
+            />
+          </a>
+        </div>
+      </div>
+    </div>
+  </main>
+</Layout>

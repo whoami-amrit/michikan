@@ -8,7 +8,7 @@
     --typeset-font-body: inherit;
     --typeset-font-heading: var(--font-heading);
     --typeset-font-mono: var(--font-mono);
-    --typeset-size: 1em;
+    --typeset-size: 1rem;
     --typeset-leading: 1.75;
     --typeset-flow: 1.25em;
   }
@@ -17,14 +17,14 @@
 @layer components {
   .typeset {
     font-family: var(--typeset-font-body);
-    font-size: calc(var(--typeset-size) * 1.125);
+    font-size: var(--typeset-size);
     line-height: var(--typeset-leading);
-    color: color-mix(in oklab, var(--foreground) 80%, transparent);
+    color: var(--color-foreground, currentColor);
     overflow-wrap: break-word;
     margin-trim: block-start;
 
     @media (min-width: 48rem), print {
-      font-size: var(--typeset-size);
+      font-size: calc(var(--typeset-size) * 1.0625);
     }
 
     --typeset-muted: var(
@@ -50,13 +50,15 @@
     &:where(p) {
       margin-block-start: var(--typeset-flow);
       margin-block-end: 0;
+      text-wrap: pretty;
     }
 
     /* Headings. */
     &:where(h1, h2, h3, h4, h5, h6) {
-      color: var(--foreground, currentColor);
+      color: var(--color-foreground, currentColor);
       font-family: var(--typeset-font-heading);
       font-weight: 600;
+      text-wrap: balance;
       margin-block-end: 0;
     }
     &:where(h1) {
@@ -97,7 +99,7 @@
     }
     /* Anchors. */
     &:where([id]) {
-      scroll-margin-block-start: var(--typeset-flow);
+      scroll-margin-block-start: 5.5rem;
     }
 
     /* Headings own the space below them. */
@@ -110,10 +112,12 @@
 
     /* Links. */
     &:where(a) {
-      color: inherit;
+      color: var(--color-link, var(--color-primary, currentColor));
       font-weight: 500;
       text-decoration-line: underline;
-      text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 0.2em;
+      text-decoration-color: color-mix(in oklab, currentColor 70%, transparent);
     }
     &:where(a:hover) {
       text-decoration-color: currentColor;
@@ -130,7 +134,6 @@
     /* Inline semantics. */
     &:where(strong, b) {
       font-weight: 600;
-      color: var(--foreground);
     }
     &:where(:is(h1, h2, h3, h4) :is(strong, b)) {
       font-weight: 600;
@@ -205,6 +208,7 @@
     &:where(li) {
       margin-block-start: 0.5em;
       padding-inline-start: 0.4em;
+      text-wrap: pretty;
     }
     &:where(li > p, li > ul, li > ol) {
       margin-block-start: 0.5em;
@@ -388,35 +392,79 @@
     /* Horizontal scroll for any wide block. Wrap it and the wrapper owns the
        flow margin. Tables shrink to fit, so widen the table to make it scroll
        instead of compress. */
-    &:where(.typeset-scroll) {
-      overflow-x: auto;
+    &:where(.typeset-table-block) {
       margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+      width: 100%;
+    }
+    &:where(.typeset-table-block > .typeset-scroll) {
+      margin-block-start: 0;
+    }
+    &:where(.typeset-table-hint) {
+      display: block;
+      margin-block-end: 0.375rem;
+      font-size: 0.75rem;
+      line-height: 1.4;
+      color: var(--typeset-muted);
+
+      @media (min-width: 48rem), print {
+        display: none;
+      }
+    }
+    &:where(.typeset-scroll) {
+      position: relative;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      padding: 0.75rem 1rem;
+      margin-block-start: var(--typeset-flow);
+      border: 1px solid var(--typeset-rule);
+      border-radius: var(--radius, 0.375rem);
+      background:
+        linear-gradient(
+          to left,
+          var(--color-background, transparent),
+          transparent 24px
+        )
+        right center / 24px 100% no-repeat local,
+        linear-gradient(
+          to left,
+          color-mix(in oklab, var(--typeset-rule) 45%, transparent),
+          transparent 16px
+        )
+        right center / 16px 100% no-repeat scroll;
+    }
+    &:where(.typeset-scroll:focus-visible) {
+      outline: 2px solid var(--color-ring, currentColor);
+      outline-offset: 2px;
     }
     &:where(.typeset-scroll > *) {
       margin-block-start: 0;
     }
     &:where(.typeset-scroll table) {
       width: 100%;
-      min-width: 36rem;
+      min-width: 48rem;
       max-width: none;
+      border-block-end: 0;
+
+      @media (min-width: 48rem), print {
+        min-width: 100%;
+      }
     }
-    &:where(thead th) {
-      font-weight: 500;
-      text-align: start;
-      white-space: nowrap;
-      padding: 0.65em 1em;
-    }
-    &:where(:is(tbody, tfoot) :is(td, th)) {
-      padding: 0.75em 1em;
-      text-align: start;
-      vertical-align: top;
-      border-block-start: 1px solid var(--typeset-rule);
-    }
-    &:where(tbody th, tfoot th) {
-      font-weight: 500;
+    &:where(.typeset-scroll :is(td, th):last-child) {
+      min-width: 18rem;
+
+      @media (min-width: 48rem), print {
+        min-width: 12rem;
+      }
     }
     &:where(th:first-child, td:first-child) {
       padding-inline-start: 0;
+    }
+    &:where(.typeset-scroll th:first-child, .typeset-scroll td:first-child) {
+      padding-inline-start: 1em;
+    }
+    &:where(.typeset-scroll :is(td, th)) {
+      min-width: 8rem;
     }
     &:where(th[align="center"], td[align="center"]) {
       text-align: center;
@@ -488,5 +536,18 @@
       )
     ) {
     margin-block-start: 0;
+  }
+
+  /* Constrain legal prose line measure while letting tables and pre span full width. */
+  .typeset--legal
+    :where(p, ul, ol, blockquote, dl, h1, h2, h3, h4, h5, h6):not(
+      :where(.typeset-table-block *, .typeset-scroll *)
+    ) {
+    max-width: 36rem;
+  }
+
+  .typeset--legal :where(.typeset-table-block, .typeset-scroll, pre) {
+    width: 100%;
+    max-width: 100%;
   }
 }

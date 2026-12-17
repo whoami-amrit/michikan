@@ -62,6 +62,6 @@ We aim to respond to all billing and refund inquiries within **2 business days**
 
 For billing, cancellation, or refund questions:
 
-**Amrit Kashyap (Michikan)**
-Email: [support@michikan.dev](mailto:support@michikan.dev)
-Website: [https://www.michikan.dev](https://www.michikan.dev)
+- **Amrit Kashyap (Michikan)**
+- Email: [support@michikan.dev](mailto:support@michikan.dev)
+- Website: [https://www.michikan.dev](https://www.michikan.dev)

@@ -1,4 +1,4 @@
-import { Edit03Icon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, Edit03Icon, ViewIcon } from '@hugeicons/core-free-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type {
@@ -9,11 +9,15 @@ import type {
 import { useSWRConfig } from 'swr';
 
 import AppHeader from '@/components/app-header';
+import { ResumePreviewSheet } from '@/components/resume-preview-sheet';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
+import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/toast';
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
+import { useResumePreview } from '@/hooks/use-resume-preview';
+import { clearGuestResume, loadGuestResume } from '@/lib/guest-resume';
 import {
   DEFAULT_RESUME_NAME,
   getBlankResumeFormValues,
@@ -60,16 +64,37 @@ const captureFocusTarget = (): IFocusTarget | undefined => {
 export function NewResumePage() {
   const navigate = useNavigate();
   const { mutate: globalMutate } = useSWRConfig();
-  const [mode, setMode] = useState<'chooser' | 'manual'>('chooser');
-  const [name, setName] = useState(DEFAULT_RESUME_NAME);
+  const [initialGuestResume] = useState<ICreateResumeDtoInput | null>(() => loadGuestResume());
+  const [mode, setMode] = useState<'chooser' | 'manual'>(initialGuestResume ? 'manual' : 'chooser');
+  const [name, setName] = useState(initialGuestResume?.name ?? DEFAULT_RESUME_NAME);
 
-  const latestValuesRef = useRef<ICreateResumeDtoInput>(getBlankResumeFormValues());
-  const latestNameRef = useRef(DEFAULT_RESUME_NAME);
+  const latestValuesRef = useRef<ICreateResumeDtoInput>(
+    initialGuestResume ?? getBlankResumeFormValues(),
+  );
+  const latestNameRef = useRef(initialGuestResume?.name ?? DEFAULT_RESUME_NAME);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draftStateRef = useRef<'idle' | 'creating' | 'created'>('idle');
   const isSubmittedRef = useRef(false);
   const isMountedRef = useRef(true);
   const formHandleRef = useRef<IResumeFormHandle | null>(null);
+
+  const {
+    isOpen: isPreviewOpen,
+    isLoading: isPreviewLoading,
+    error: previewError,
+    pdfBlob: previewPdfBlob,
+    resumeName: previewResumeName,
+    isUnsavedPreview,
+    openPreview,
+    retry: retryPreview,
+    onOpenChange: handlePreviewOpenChange,
+  } = useResumePreview();
+
+  useEffect(() => {
+    if (initialGuestResume) {
+      clearGuestResume();
+    }
+  }, [initialGuestResume]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -185,6 +210,26 @@ export function NewResumePage() {
     isSubmittedRef.current = true;
   }, []);
 
+  const handlePreview = useCallback(async () => {
+    const valid = await formHandleRef.current?.validateAndGetValues();
+    if (!valid) {
+      toast.add({
+        type: 'error',
+        title: 'Complete required fields',
+        description: 'Fill in the highlighted fields before previewing your resume.',
+      });
+      return;
+    }
+
+    void openPreview({
+      kind: 'ephemeral',
+      mode: 'authenticated',
+      scope: 'new-resume',
+      resumeName: name,
+      json: valid.json,
+    });
+  }, [name, openPreview]);
+
   const crumbs = useBreadcrumbs(
     mode === 'chooser'
       ? [{ label: 'Resumes' }, { label: 'New Resume' }]
@@ -200,61 +245,111 @@ export function NewResumePage() {
   );
 
   return (
-    <div className="flex flex-col w-full items-center">
+    <div className="flex w-full grow flex-col items-center">
       <AppHeader crumbs={crumbs} />
 
       {mode === 'chooser' ? (
-        <div className="flex flex-col items-center justify-center grow w-full max-w-2xl px-6 lg:px-0 py-8">
-          <div className="w-full mb-6 text-center">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">
+        <main className="flex w-full max-w-2xl grow flex-col justify-center gap-6 px-6 py-8 lg:px-0">
+          <div className="flex flex-col gap-1">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight text-balance">
               Create a new resume
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Import an existing file to pre-fill your details or start from scratch.
+            <p className="text-sm text-muted-foreground">
+              Import an existing file to pre-fill your details, or start from a blank form.
             </p>
           </div>
 
-          <div className="grid w-full gap-6 md:grid-cols-2">
-            <ImportResumeCard />
+          <ImportResumeCard />
 
-            <Card className="flex flex-col">
-              <CardHeader>
-                <div className="mb-2 flex size-10 items-center justify-center rounded-2xl bg-secondary text-foreground">
-                  <Icon icon={Edit03Icon} className="size-5" />
-                </div>
-                <CardTitle>Enter details manually</CardTitle>
-                <CardDescription>Start with a blank resume form</CardDescription>
-              </CardHeader>
-              <CardContent className="mt-auto flex flex-col gap-3">
-                <div className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed px-4 py-6 text-center text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">Build section by section</span>
-                  <span>Auto-saves as a draft once you begin editing</span>
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setMode('manual')}
-                  className="w-full"
-                >
-                  <Icon icon={Edit03Icon} />
-                  Start Blank
-                </Button>
-              </CardContent>
-            </Card>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <Separator className="flex-1" />
+            <span>or</span>
+            <Separator className="flex-1" />
           </div>
-        </div>
+
+          <Card size="sm">
+            <CardContent className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3.5">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground">
+                  <Icon icon={Edit03Icon} className="size-5" aria-hidden />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <h2 className="font-heading text-base font-medium text-foreground">
+                    Start from scratch
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    Fill in each section manually with live local checks. Auto-saves as a draft once
+                    you start typing.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setMode('manual')}
+                className="w-full shrink-0 sm:w-auto"
+              >
+                <Icon icon={Edit03Icon} aria-hidden />
+                Start blank
+              </Button>
+            </CardContent>
+          </Card>
+        </main>
       ) : (
-        <div className="flex flex-col gap-8 grow max-w-2xl w-full px-6 lg:px-0">
+        <div className="flex w-full max-w-2xl grow flex-col gap-8 px-6 lg:px-0">
           <ResumeForm
             type="new"
+            initialValues={initialGuestResume ?? undefined}
             name={name}
             onNameChange={handleNameChange}
             onValuesChange={handleValuesChange}
             onBeforeSubmit={handleBeforeSubmit}
             formHandleRef={formHandleRef}
+            footerLeft={
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (debounceTimerRef.current) {
+                    clearTimeout(debounceTimerRef.current);
+                    debounceTimerRef.current = null;
+                  }
+                  setMode('chooser');
+                }}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <Icon icon={ArrowLeft01Icon} aria-hidden />
+                Import file instead
+              </Button>
+            }
+            footerRightExtra={
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Preview"
+                onClick={() => {
+                  void handlePreview();
+                }}
+              >
+                <Icon icon={ViewIcon} aria-hidden />
+                <span className="hidden sm:inline">Preview</span>
+              </Button>
+            }
           />
         </div>
       )}
+
+      <ResumePreviewSheet
+        open={isPreviewOpen}
+        onOpenChange={handlePreviewOpenChange}
+        resumeName={previewResumeName}
+        isLoading={isPreviewLoading}
+        error={previewError}
+        pdfBlob={previewPdfBlob}
+        isUnsavedPreview={isUnsavedPreview}
+        onRetry={retryPreview}
+      />
     </div>
   );
 }
