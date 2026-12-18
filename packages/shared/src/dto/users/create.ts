@@ -7,6 +7,4 @@ const schema = z.object({
   email: emailSchema,
 });
 
-export type ICreateUserDto = z.infer<typeof schema>;
-
 export { schema as CreateUserDto };

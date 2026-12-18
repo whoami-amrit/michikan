@@ -259,6 +259,7 @@ function clampTechnologies(
  * Coerces heterogeneous resume date strings into MonthPicker `YYYY-MM-15` strings,
  * emitting `DATE_INFERRED` for coarse year/season inputs or `MISSING_REQUIRED_FIELD`
  * when empty or unparseable.
+ * @internal
  */
 export function normalizeMonthPickerDate(
   rawDate: string,

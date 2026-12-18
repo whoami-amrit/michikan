@@ -14,7 +14,7 @@ export type FindingSeverityType = 'high' | 'medium' | 'low';
 
 export type FindingFilterType = 'all' | FindingSeverityType | 'quick-fixes';
 
-export interface IGroupedFinding {
+interface IGroupedFinding {
   finding: IFinding;
   resolved: IResolvedFinding;
 }
@@ -36,7 +36,7 @@ export function getFindingSeverity(issue: FindingIssueCodeType): FindingSeverity
   return 'low';
 }
 
-export function matchesFindingFilter(finding: IFinding, filter: FindingFilterType): boolean {
+function matchesFindingFilter(finding: IFinding, filter: FindingFilterType): boolean {
   if (filter === 'all') {
     return true;
   }

@@ -18,8 +18,7 @@
   "license": "MIT",
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
-    "@prisma/client": "^7.8.0",
-    "pg": "^8.21.0"
+    "@prisma/client": "^7.8.0"
   },
   "devDependencies": {
     "@types/node": "^25.9.2",

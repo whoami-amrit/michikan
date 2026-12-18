@@ -33,6 +33,7 @@ import { getPdfPageCount } from './extraction/pdf-helper';
 import type { IExtractResumeJobData } from './extraction/types';
 import { ResumeService } from './resumes.service';
 
+/** @internal */
 export const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_DRAFT_NAME_LENGTH = 50;
 

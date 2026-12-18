@@ -14,9 +14,9 @@ import {
 
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 
-export const LINT_DEBOUNCE_MS = 300;
+const LINT_DEBOUNCE_MS = 300;
 
-export type ResumeTabType = keyof IResumeJson;
+type ResumeTabType = keyof IResumeJson;
 
 export interface IResolvedFinding {
   finding: IFinding;

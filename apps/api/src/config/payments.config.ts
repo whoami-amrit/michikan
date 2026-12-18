@@ -21,8 +21,6 @@ const schema = z
     }
   });
 
-export interface IPaymentsConfig extends z.infer<typeof schema> {}
-
 function resolveAppUrl(): string {
   const configured = process.env.APP_URL?.trim();
   if (configured) {

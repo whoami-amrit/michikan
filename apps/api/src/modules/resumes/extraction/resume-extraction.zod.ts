@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const RESUME_EXTRACTION_SCHEMA_NAME = 'resume_extraction';
 
-export const UNCLASSIFIED_LLM_CATEGORIES = [
+const UNCLASSIFIED_LLM_CATEGORIES = [
   'certifications',
   'publications',
   'awards',
