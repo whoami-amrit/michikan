@@ -199,6 +199,13 @@ location /assets/ {
     expires 1y;
     add_header Cache-Control "public, no-transform";
 }
+
+location ~* \.mjs$ {
+    types { }
+    default_type text/javascript;
+    expires 1y;
+    add_header Cache-Control "public, no-transform";
+}
 EOF
 cat > /etc/nginx/http.d/michikan.conf <<EOF
 server {
