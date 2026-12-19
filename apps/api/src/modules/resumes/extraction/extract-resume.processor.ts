@@ -38,8 +38,11 @@ import type {
   IExtractResumeJobData,
 } from './types';
 
+/** @internal */
 export const RESUME_EXTRACTION_MODEL = 'openai/gpt-6-luna';
+/** @internal */
 export const RESUME_EXTRACTION_TIMEOUT_MS = 45_000;
+/** @internal */
 export const RESUME_EXTRACTION_MAX_TOKENS = 4_096;
 
 interface IPreparedExtractionInput {

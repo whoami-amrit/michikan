@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "tags": ["-internal"],
+  "workspaces": {
+    "apps/api": {
+      "entry": ["src/main.ts!", "src/worker.main.ts!"],
+      "ignore": ["scripts/**", "test/**"],
+      "ignoreBinaries": ["dotenv-run", "pdflatex"],
+      "ignoreDependencies": ["express"]
+    },
+    "apps/web": {
+      "ignore": ["src/components/ui/**"],
+      "ignoreDependencies": ["@tailwindcss/vite", "vite-plugin-svgr", "react-day-picker"]
+    },
+    "apps/static": {
+      "ignore": ["src/components/ui/**"],
+      "ignoreDependencies": ["@astrojs/react", "@tailwindcss/vite"]
+    },
+    "packages/database": {
+      "ignore": ["generated/**"]
+    },
+    "packages/shared": {}
+  }
+}

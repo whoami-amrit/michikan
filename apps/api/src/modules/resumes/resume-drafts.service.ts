@@ -26,6 +26,7 @@ import type { IExtractResumeJobData } from './extraction/types';
 import { validateAndDetectResumeFile } from './extraction/validate-resume-file';
 import { ResumeService } from './resumes.service';
 
+/** @internal */
 export const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**

@@ -2,8 +2,8 @@ import type { ICreateResumeDto, ICreateResumeDtoInput, IDraftResumeJson } from '
 
 export const DEFAULT_RESUME_NAME = 'Untitled';
 export const SUMMARY_MAX_LENGTH = 1000;
-export const MAX_RESUME_FILE_BYTES = 10 * 1024 * 1024;
-export const ACCEPTED_RESUME_EXTENSIONS = ['.pdf', '.docx', '.png', '.jpg', '.jpeg'] as const;
+const MAX_RESUME_FILE_BYTES = 10 * 1024 * 1024;
+const ACCEPTED_RESUME_EXTENSIONS = ['.pdf', '.docx', '.png', '.jpg', '.jpeg'] as const;
 export const ACCEPTED_RESUME_INPUT = '.pdf,.docx,.png,.jpg,.jpeg';
 
 export interface IResumeFormHandle {

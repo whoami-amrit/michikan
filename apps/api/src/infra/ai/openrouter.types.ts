@@ -14,7 +14,7 @@ export interface IOpenRouterReasoning {
   effort: 'none' | 'low' | 'medium' | 'high';
 }
 
-export type IOpenRouterMessage =
+type IOpenRouterMessage =
   | { role: 'system'; content: string }
   | { role: 'user'; content: string | OpenRouterContentPart[] };
 
@@ -42,14 +42,14 @@ export interface IOpenRouterErrorBody {
   message?: string;
 }
 
-export interface IOpenRouterUsage {
+interface IOpenRouterUsage {
   prompt_tokens?: number;
   completion_tokens?: number;
   prompt_tokens_details?: { cached_tokens?: number } | null;
   cost?: number | null;
 }
 
-export interface IOpenRouterChoice {
+interface IOpenRouterChoice {
   finish_reason?: string | null;
   message?: { content?: string | null };
   error?: IOpenRouterErrorBody;

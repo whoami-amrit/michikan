@@ -10,8 +10,6 @@ const schema = z.object({
   bucket: z.string(),
 });
 
-export interface IAWSConfig extends z.infer<typeof schema> {}
-
 export default registerAs('aws', () => {
   return schema.parse({
     accessKeyId: process.env.AWS_ACCESS_KEY_ID,

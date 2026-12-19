@@ -1,4 +1,4 @@
-export type AiErrorReasonType = 'client' | 'credits' | 'content_filter' | 'provider' | 'output';
+type AiErrorReasonType = 'client' | 'credits' | 'content_filter' | 'provider' | 'output';
 
 export type AiFatalReasonType = Extract<AiErrorReasonType, 'client' | 'credits' | 'content_filter'>;
 export type AiRetryableReasonType = Extract<AiErrorReasonType, 'provider' | 'output'>;

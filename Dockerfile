@@ -41,6 +41,13 @@ server {
         expires 1y;
         add_header Cache-Control "public, no-transform";
     }
+
+    location ~* \.mjs$ {
+        types { }
+        default_type text/javascript;
+        expires 1y;
+        add_header Cache-Control "public, no-transform";
+    }
 }
 EOF
 EXPOSE 8000

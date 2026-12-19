@@ -12,8 +12,11 @@ import type {
   OpenRouterContentPart,
 } from './openrouter.types';
 
+/** @internal */
 export const AI_MODEL = 'openai/gpt-4o-mini';
+/** @internal */
 export const AI_TIMEOUT_MS = 30_000;
+/** @internal */
 export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 export interface IAiUsage {
