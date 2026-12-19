@@ -11,7 +11,7 @@ const MAX_RENDER_POLL_ATTEMPTS = 120;
 
 const resumePdfCache = new Map<string, Blob>();
 
-export function getResumePdfFilename(resumeName?: string): string {
+function getResumePdfFilename(resumeName?: string): string {
   const slug = resumeName
     ?.trim()
     .toLowerCase()
@@ -35,7 +35,7 @@ export function triggerPdfBlobDownload(blob: Blob, resumeName?: string): void {
   }, 1000);
 }
 
-export function stableStringify(value: unknown): string {
+function stableStringify(value: unknown): string {
   if (value === null || typeof value === 'undefined') {
     return 'null';
   }
@@ -64,7 +64,7 @@ export function stableStringify(value: unknown): string {
   return `{${entries.join(',')}}`;
 }
 
-export function getResumeJsonFingerprint(json: IResumeJson): string {
+function getResumeJsonFingerprint(json: IResumeJson): string {
   return stableStringify(json);
 }
 

@@ -11,7 +11,7 @@ import { getPdfPageCount } from './pdf-helper';
 
 const MAX_DRAFT_NAME_LENGTH = 50;
 
-export function sanitizeFilenameToDraftName(filename?: string | null): string {
+function sanitizeFilenameToDraftName(filename?: string | null): string {
   if (!filename) {
     return 'Untitled';
   }

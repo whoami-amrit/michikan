@@ -1,13 +1,8 @@
-import type { ICreateResumeDtoInput, IResumeJson } from 'shared';
+import type { ICreateResumeDtoInput } from 'shared';
 
 import { mergeDraftWithBlankDefaults } from '@/lib/resume-form';
-import {
-  getResumePdfFilename,
-  renderEphemeralPreviewPdf,
-  triggerPdfBlobDownload,
-} from '@/lib/resume-pdf';
 
-export const GUEST_RESUME_STORAGE_KEY = 'michikan-guest-resume';
+const GUEST_RESUME_STORAGE_KEY = 'michikan-guest-resume';
 
 export function saveGuestResume(draft: ICreateResumeDtoInput): void {
   try {
@@ -127,16 +122,4 @@ export function getSampleGuestResume(): ICreateResumeDtoInput {
         'I am a full-stack engineer with 5+ years of experience building reliable web applications and distributed APIs.',
     },
   };
-}
-
-export function getGuestPdfFilename(resumeName?: string): string {
-  return getResumePdfFilename(resumeName);
-}
-
-export async function downloadGuestResumePdf(
-  json: IResumeJson,
-  resumeName?: string,
-): Promise<void> {
-  const blob = await renderEphemeralPreviewPdf(json, 'guest');
-  triggerPdfBlobDownload(blob, resumeName);
 }

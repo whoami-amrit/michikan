@@ -8,10 +8,15 @@ import type { IGuestAnalysisResponse } from 'shared';
 
 import type { IAnalyzerJobData } from './types';
 
+/** @internal */
 export const GUEST_ANALYSIS_UNGATED_WINDOW_MS = 48 * 60 * 60 * 1000;
+/** @internal */
 export const GUEST_ANALYSIS_RATE_LIMIT = 5;
+/** @internal */
 export const GUEST_ANALYSIS_RATE_WINDOW_SECONDS = 24 * 60 * 60;
+/** @internal */
 export const GUEST_ANALYSIS_JOB_TTL_SECONDS = 15 * 60;
+/** @internal */
 export const GUEST_ANALYSIS_UNGATED_UNTIL_KEY = 'guest-analysis:ungated-until';
 
 const GUEST_ANALYSIS_JOB_ID_REGEX = /^[A-Za-z0-9_-]{16,64}$/;
@@ -26,7 +31,7 @@ const buildJobKey = (jobId: string): string => `guest-analysis:job:${jobId}`;
 
 export const generateGuestAnalysisJobId = (): string => randomBytes(24).toString('base64url');
 
-export const isValidGuestAnalysisJobId = (jobId: string): boolean =>
+const isValidGuestAnalysisJobId = (jobId: string): boolean =>
   GUEST_ANALYSIS_JOB_ID_REGEX.test(jobId);
 
 interface IGuestAnalysisRedisClient {

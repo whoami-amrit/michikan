@@ -8,8 +8,11 @@ import type { IGuestExtractResumeResponse } from 'shared';
 
 import type { ExtractQueueJobData } from './types';
 
+/** @internal */
 export const GUEST_EXTRACT_RATE_LIMIT = 3;
+/** @internal */
 export const GUEST_EXTRACT_RATE_WINDOW_SECONDS = 24 * 60 * 60;
+/** @internal */
 export const GUEST_EXTRACT_JOB_TTL_SECONDS = 15 * 60;
 
 const GUEST_JOB_ID_REGEX = /^[A-Za-z0-9_-]{16,64}$/;
@@ -24,8 +27,7 @@ const buildJobKey = (jobId: string): string => `guest-extract:job:${jobId}`;
 
 export const generateGuestExtractionJobId = (): string => randomBytes(24).toString('base64url');
 
-export const isValidGuestExtractionJobId = (jobId: string): boolean =>
-  GUEST_JOB_ID_REGEX.test(jobId);
+const isValidGuestExtractionJobId = (jobId: string): boolean => GUEST_JOB_ID_REGEX.test(jobId);
 
 interface IGuestExtractionRedisClient {
   incr(key: string): Promise<number>;

@@ -13,7 +13,3 @@ export type RenderQueueJobData = IRenderPdfWorker | IRenderPreviewPdfWorker;
 export interface IRenderPreviewPdfResult {
   pdfBase64: string;
 }
-
-export interface IAnalyseResumeWorker {
-  resumeId: number;
-}
