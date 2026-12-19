@@ -180,9 +180,9 @@ function createId(): string {
   const bytes = crypto.randomBytes(24);
   const letters = 'abcdefghijklmnopqrstuvwxyz';
   const alphabet = '0123456789abcdefghijklmnopqrstuvwxyz';
-  let result = letters[(bytes[0] ?? 0) % letters.length] ?? 'c';
+  let result = letters[bytes[0] % letters.length];
   for (let i = 1; i < 24; i += 1) {
-    result += alphabet[(bytes[i] ?? 0) % alphabet.length] ?? '0';
+    result += alphabet[bytes[i] % alphabet.length];
   }
   return result;
 }
@@ -386,11 +386,14 @@ function extractTextFromTjArray(arrayBody: string): string {
   const tokenRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F\s]+)>|(-?\d+(?:\.\d+)?)/g;
   let tokenMatch: RegExpExecArray | null = tokenRegex.exec(arrayBody);
   while (tokenMatch !== null) {
-    if (tokenMatch[1] !== undefined) {
-      out += unescapePdfLiteral(tokenMatch[1]);
-    } else if (tokenMatch[2] !== undefined) {
-      out += decodePdfHexAscii(tokenMatch[2]);
-    } else if (tokenMatch[3] !== undefined && Number.parseFloat(tokenMatch[3]) <= -150) {
+    const literal = tokenMatch.at(1);
+    const hex = tokenMatch.at(2);
+    const num = tokenMatch.at(3);
+    if (literal !== undefined) {
+      out += unescapePdfLiteral(literal);
+    } else if (hex !== undefined) {
+      out += decodePdfHexAscii(hex);
+    } else if (num !== undefined && Number.parseFloat(num) <= -150) {
       out += ' ';
     }
     tokenMatch = tokenRegex.exec(arrayBody);
@@ -413,7 +416,7 @@ function inspectPdfBuffer(buf: Buffer): IPdfInspectionResult {
   let streamMatch: RegExpExecArray | null = streamRegex.exec(latin);
 
   while (streamMatch !== null) {
-    const streamRaw = streamMatch[1] ?? '';
+    const streamRaw = streamMatch[1];
     const dictLookback = latin.slice(Math.max(0, streamMatch.index - 2048), streamMatch.index);
     const hasFlate = /\/FlateDecode\b/.test(dictLookback);
     let decoded = '';
@@ -480,7 +483,7 @@ function inspectPdfBuffer(buf: Buffer): IPdfInspectionResult {
   const uriLiteralRegex = /\/URI\s*\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
   let uriMatch: RegExpExecArray | null = uriLiteralRegex.exec(allObjectText);
   while (uriMatch !== null) {
-    const candidate = unescapePdfLiteral(uriMatch[1] ?? '').trim();
+    const candidate = unescapePdfLiteral(uriMatch[1]).trim();
     if (/^(https?:|mailto:)/i.test(candidate)) {
       uriSet.add(candidate);
     }
@@ -490,7 +493,7 @@ function inspectPdfBuffer(buf: Buffer): IPdfInspectionResult {
   const uriHexRegex = /\/URI\s*<([0-9a-fA-F\s]+)>/g;
   let uriHexMatch: RegExpExecArray | null = uriHexRegex.exec(allObjectText);
   while (uriHexMatch !== null) {
-    const candidate = decodePdfHexAscii(uriHexMatch[1] ?? '').trim();
+    const candidate = decodePdfHexAscii(uriHexMatch[1]).trim();
     if (/^(https?:|mailto:)/i.test(candidate)) {
       uriSet.add(candidate);
     }
@@ -502,14 +505,14 @@ function inspectPdfBuffer(buf: Buffer): IPdfInspectionResult {
     const tjRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g;
     let tjMatch: RegExpExecArray | null = tjRegex.exec(decoded);
     while (tjMatch !== null) {
-      collectedTexts.push(unescapePdfLiteral(tjMatch[1] ?? ''));
+      collectedTexts.push(unescapePdfLiteral(tjMatch[1]));
       tjMatch = tjRegex.exec(decoded);
     }
 
     const tjHexRegex = /<([0-9a-fA-F\s]+)>\s*Tj/g;
     let tjHexMatch: RegExpExecArray | null = tjHexRegex.exec(decoded);
     while (tjHexMatch !== null) {
-      const hexText = decodePdfHexAscii(tjHexMatch[1] ?? '');
+      const hexText = decodePdfHexAscii(tjHexMatch[1]);
       if (hexText.length > 0) {
         collectedTexts.push(hexText);
       }
@@ -519,7 +522,7 @@ function inspectPdfBuffer(buf: Buffer): IPdfInspectionResult {
     const tjArrayRegex = /\[((?:[^[\]()\\]|\\.|\([^()\\]*(?:\\.[^()\\]*)*\))*)\]\s*TJ/g;
     let tjArrayMatch: RegExpExecArray | null = tjArrayRegex.exec(decoded);
     while (tjArrayMatch !== null) {
-      const extracted = extractTextFromTjArray(tjArrayMatch[1] ?? '');
+      const extracted = extractTextFromTjArray(tjArrayMatch[1]);
       if (extracted.trim().length > 0) {
         collectedTexts.push(extracted);
       }
@@ -635,7 +638,7 @@ function inspectDocxBuffer(buf: Buffer): IDocxInspectionResult {
       const wtRegex = /<w:t[^>]*>([\s\S]*?)<\/w:t>/g;
       let wtMatch: RegExpExecArray | null = wtRegex.exec(xml);
       while (wtMatch !== null) {
-        textParts.push(decodeXmlEntities(wtMatch[1] ?? ''));
+        textParts.push(decodeXmlEntities(wtMatch[1]));
         wtMatch = wtRegex.exec(xml);
       }
     }
@@ -644,7 +647,7 @@ function inspectDocxBuffer(buf: Buffer): IDocxInspectionResult {
       const relRegex = /<Relationship\b[^>]*Target="([^"]+)"[^>]*>/g;
       let relMatch: RegExpExecArray | null = relRegex.exec(xml);
       while (relMatch !== null) {
-        const target = decodeXmlEntities(relMatch[1] ?? '').trim();
+        const target = decodeXmlEntities(relMatch[1]).trim();
         if (/^(https?:|mailto:)/i.test(target)) {
           linkSet.add(target);
         }
@@ -1684,7 +1687,8 @@ export async function startContractServer(
     });
   });
 
-  const address = isListening ? server.address() : null;
+  const getIsListening = () => isListening;
+  const address = getIsListening() ? server.address() : null;
   const port = typeof address === 'object' && address !== null ? address.port : 0;
   const baseUrl = port > 0 ? `http://127.0.0.1:${port}` : '';
 

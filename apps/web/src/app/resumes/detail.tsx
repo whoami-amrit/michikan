@@ -17,10 +17,10 @@ import { useNavigate, useParams } from 'react-router';
 import {
   IAiUsageResponse,
   ICreateRenderWorkerResponse,
-  ICreateResumeDto,
   IGetResumeResponse,
   IQueueAnalysisResponse,
   IRenderStatusResponse,
+  ResumeJsonSchema,
 } from 'shared';
 import useSWR from 'swr';
 
@@ -126,31 +126,34 @@ function DownloadButton({ id }: { id: string }) {
   return (
     <Button
       variant="outline"
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises
-      onClick={async () => {
-        try {
-          const info = await api.post(`/resumes/${id}/render`).json<ICreateRenderWorkerResponse>();
-          setWorkerInfo(info);
-          if (info.status === WorkerStatus.COMPLETED) {
+      onClick={() => {
+        void (async () => {
+          try {
+            const info = await api
+              .post(`/resumes/${id}/render`)
+              .json<ICreateRenderWorkerResponse>();
+            setWorkerInfo(info);
+            if (info.status === WorkerStatus.COMPLETED) {
+              toast.add({
+                type: 'success',
+                title: 'Resume ready',
+                description: 'Your PDF is ready and downloading now.',
+              });
+              download(info.downloadUrl!);
+              return;
+            }
             toast.add({
-              type: 'success',
-              title: 'Resume ready',
-              description: 'Your PDF is ready and downloading now.',
+              type: 'loading',
+              title: 'Preparing download',
+              description: 'We are rendering your resume. Download will start automatically.',
             });
-            download(info.downloadUrl!);
-            return;
+          } catch (error) {
+            toast.add({
+              type: 'error',
+              ...getErrorToastContent(error),
+            });
           }
-          toast.add({
-            type: 'loading',
-            title: 'Preparing download',
-            description: 'We are rendering your resume. Download will start automatically.',
-          });
-        } catch (error) {
-          toast.add({
-            type: 'error',
-            ...getErrorToastContent(error),
-          });
-        }
+        })();
       }}
     >
       {workerInfo?.status === WorkerStatus.IN_PROGRESS ? (
@@ -457,7 +460,7 @@ export function ResumeDetailPage() {
     isLoading,
     error,
     mutate,
-  } = useSWR<IGetResumeResponse, undefined>(`/resumes/${id}`, {
+  } = useSWR<IGetResumeResponse, Error>(`/resumes/${id}`, {
     fetcher: () => api.get(`/resumes/${id}`).json<IGetResumeResponse>(),
     refreshInterval: (latest) =>
       isAnalysisInProgress(latest) || (autoAnalyse && latest?.isAnalysisStale)
@@ -543,7 +546,7 @@ export function ResumeDetailPage() {
         </div>
       )}
 
-      {!error && !isLoading && (
+      {!error && !isLoading && detail && (
         <div className="flex flex-col grow max-w-2xl lg:px-0 px-6 w-full">
           <Tabs
             className="gap-8 grow"
@@ -591,7 +594,7 @@ export function ResumeDetailPage() {
             <TabsContent value="edit" keepMounted className="flex flex-col">
               <ResumeForm
                 type="edit"
-                data={detail as unknown as ICreateResumeDto}
+                data={{ name: detail.name, json: ResumeJsonSchema.parse(detail.json) }}
                 id={id!}
                 jumpTo={jumpTo}
                 mutate={() => {

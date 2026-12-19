@@ -445,7 +445,7 @@ describe('resume-normalizer', () => {
         }),
       );
 
-      const highlights = result.json.experience?.[0]?.highlights ?? '';
+      const highlights = String(result.json.experience?.[0]?.highlights);
       expect(highlights.length).toBeLessThanOrEqual(2000);
       expect(highlights).toBe(bulletA.replace(/^•\s*/, ''));
       expect(result.warnings).toContainEqual(
@@ -456,7 +456,7 @@ describe('resume-normalizer', () => {
       );
 
       const overflowBlock = result.unclassified.find((b) => b.category === 'overflow');
-      expect(overflowBlock).toBeDefined();
+      expect(overflowBlock?.category).toBe('overflow');
       expect(overflowBlock?.rawText).toContain(bulletB.replace(/^•\s*/, ''));
       expect(overflowBlock?.rawText).toContain('Added automated chaos testing across regions.');
       expect(UnclassifiedBlockSchema.safeParse(overflowBlock).success).toBe(true);
@@ -479,10 +479,9 @@ describe('resume-normalizer', () => {
         }),
       );
 
-      const highlights = result.json.projects?.[0]?.highlights ?? '';
+      const highlights = String(result.json.projects?.[0]?.highlights);
       expect(highlights.length).toBeLessThanOrEqual(2000);
       expect(highlights.endsWith(' ')).toBe(false);
-      // Verify no mid-word split: every kept token is a full milestoneN word
       for (const token of highlights.split(' ')) {
         expect(token).toMatch(/^milestone\d+$/);
       }
@@ -509,7 +508,7 @@ describe('resume-normalizer', () => {
 
       const result = normalizeExtractedResume(createMinimalRawExtraction({ summary: longSummary }));
 
-      const summary = result.json.summary ?? '';
+      const summary = String(result.json.summary);
       expect(summary).toBe(firstPart);
       expect(summary.length).toBeLessThanOrEqual(1000);
       expect(summary.endsWith('.')).toBe(true);
@@ -521,15 +520,14 @@ describe('resume-normalizer', () => {
       );
 
       const overflowBlock = result.unclassified.find((b) => b.category === 'overflow');
-      expect(overflowBlock).toBeDefined();
+      expect(overflowBlock?.category).toBe('overflow');
       expect(overflowBlock?.rawText).toContain(overflowSentence);
 
-      // Word-boundary fallback when summary has no sentence terminator near the cap
       const wordOnlySummary = Array.from({ length: 160 }, (_, i) => `capability${i}`).join(' ');
       const wordFallbackResult = normalizeExtractedResume(
         createMinimalRawExtraction({ summary: wordOnlySummary }),
       );
-      const keptWordsSummary = wordFallbackResult.json.summary ?? '';
+      const keptWordsSummary = String(wordFallbackResult.json.summary);
       expect(keptWordsSummary.length).toBeLessThanOrEqual(1000);
       for (const token of keptWordsSummary.split(' ')) {
         expect(token).toMatch(/^capability\d+$/);
@@ -566,13 +564,13 @@ describe('resume-normalizer', () => {
       expect(result.json.projects?.[0]?.technologies).toBe(
         'React, TypeScript, Next.js, Tailwind CSS',
       );
-      expect((result.json.projects?.[0]?.technologies ?? '').length).toBeLessThanOrEqual(50);
+      expect(String(result.json.projects?.[0]?.technologies).length).toBeLessThanOrEqual(50);
       expect(result.json.projects?.[1]?.technologies).toBe('');
       expect(result.json.projects?.[2]?.technologies).toHaveLength(50);
 
-      const techWarnings = result.warnings.filter(
-        (w) => w.code === 'TRUNCATED_FIELD' && w.fieldPath.endsWith('.technologies'),
-      );
+      const techWarnings = result.warnings
+        .filter((w) => w.code === 'TRUNCATED_FIELD')
+        .filter((w) => w.fieldPath.endsWith('.technologies'));
       expect(techWarnings.map((w) => w.fieldPath)).toEqual([
         'projects.0.technologies',
         'projects.2.technologies',
@@ -700,7 +698,6 @@ describe('resume-normalizer', () => {
         expect.objectContaining({ code: 'ARRAY_LIMIT_EXCEEDED', fieldPath: 'education' }),
       ]);
 
-      // 2 excess skills + 2 excess experience + 1 excess project + 1 excess education = 6 overflow blocks
       const overflowBlocks = result.unclassified.filter((b) => b.category === 'overflow');
       expect(overflowBlocks).toHaveLength(6);
       expect(overflowBlocks.map((b) => b.rawText).join('\n')).toContain('Category 11');
@@ -743,8 +740,8 @@ describe('resume-normalizer', () => {
         category: 'awards',
         rawText: 'Winner HackMIT 2024',
       });
-      expect(result.unclassified[0]?.id).toBeTruthy();
-      expect(result.unclassified[1]?.id).toBeTruthy();
+      expect(String(result.unclassified[0]?.id).length).toBeGreaterThan(0);
+      expect(String(result.unclassified[1]?.id).length).toBeGreaterThan(0);
       expect(result.unclassified[0]?.id).not.toBe(result.unclassified[1]?.id);
       for (const block of result.unclassified) {
         expect(UnclassifiedBlockSchema.safeParse(block).success).toBe(true);
@@ -754,7 +751,6 @@ describe('resume-normalizer', () => {
 
   describe('word-recall sanity check', () => {
     it('passes without warning when missing unique >=4-char source words are <= 20%', () => {
-      // 5 unique >=4-char words: jane, engineer, typescript, postgres, missingword (1/5 = 0.20 <= 0.20)
       const result = normalizeExtractedResume(
         createMinimalRawExtraction({
           personalInfo: {
@@ -773,8 +769,6 @@ describe('resume-normalizer', () => {
     });
 
     it('emits PARTIAL_OCR_LOW_CONFIDENCE on root when > 20% of unique >=4-char source words are missing', () => {
-      // 5 unique >=4-char words, 2 missing (2/5 = 0.40 > 0.20)
-      // Also verifies JSON property names like "personalInfo" or "highlights" do not inflate recall
       const result = normalizeExtractedResume(
         createMinimalRawExtraction({
           personalInfo: {

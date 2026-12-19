@@ -4,7 +4,6 @@ import {
   MIN_PDF_TEXT_CHARS_PER_PAGE,
 } from './file-validator';
 
-/** @internal */
 export interface IPdfGetDocumentParams {
   data: Uint8Array;
   isEvalSupported?: boolean;
@@ -17,14 +16,12 @@ interface IPdfTextContent {
   items: readonly unknown[];
 }
 
-/** @internal */
 export interface IPdfPageProxy {
   getAnnotations(): Promise<readonly unknown[]>;
   getTextContent(): Promise<IPdfTextContent>;
   cleanup?: () => unknown;
 }
 
-/** @internal */
 export interface IPdfDocumentProxy {
   readonly numPages: number;
   getPage(pageNumber: number): Promise<IPdfPageProxy>;
@@ -32,7 +29,6 @@ export interface IPdfDocumentProxy {
   cleanup?: () => Promise<unknown>;
 }
 
-/** @internal */
 export interface IPdfLoadingTask {
   readonly promise: Promise<IPdfDocumentProxy>;
   destroy?: () => Promise<unknown>;
@@ -42,7 +38,6 @@ interface IPdfJsModule {
   getDocument(params: IPdfGetDocumentParams): IPdfLoadingTask;
 }
 
-/** @internal */
 export type PdfJsLoader = () => Promise<IPdfJsModule>;
 
 export interface IPdfMetadata {
@@ -55,7 +50,6 @@ const ALLOWED_LINK_SCHEME_REGEX = /^(https?:|mailto:)/i;
 
 let pdfJsLoaderOverride: PdfJsLoader | null = null;
 
-/** @internal */
 export function setPdfJsLoaderForTesting(loader: PdfJsLoader | null): void {
   pdfJsLoaderOverride = loader;
 }
@@ -223,9 +217,7 @@ export async function extractPdfMetadata(buffer: Buffer): Promise<IPdfMetadata> 
         }
 
         const textContent = await page.getTextContent();
-        const pageText = collectPageText(
-          Array.isArray(textContent?.items) ? textContent.items : [],
-        );
+        const pageText = collectPageText(Array.isArray(textContent.items) ? textContent.items : []);
         if (pageText.length > 0) {
           pageTexts.push(pageText);
         }

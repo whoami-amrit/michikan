@@ -54,7 +54,6 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    // for Promise<void>; return and no need for async (handled by nestjs)
     return this.authService.login(loginDto, req, res);
   }
 

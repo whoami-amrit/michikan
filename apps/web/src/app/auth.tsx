@@ -40,7 +40,6 @@ export const VerifyEmailPage = () => {
   const [resendTime, setResendTime] = useState(RESEND_OTP_COOLDOWN);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const hasRequestedInitialOtpRef = useRef(false);
-  // note: can't use useUserContext here, out of scope
   const { isLoading: isUserDetailLoading, data: user } = useSWR<IUserResponse, Error>(
     CURRENT_USER_KEY,
     {

@@ -14,7 +14,6 @@ export class JobsService {
   constructor(private readonly prismaService: PrismaService) {}
 
   async create(body: ICreateJobDto, userId: User['id']): Promise<Job> {
-    // todo: should I limit the number of jobs?
     const submittedResumeId =
       body.status !== JobStatus.NOT_APPLIED ? body.submittedResumeId : undefined;
 

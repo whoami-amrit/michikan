@@ -64,7 +64,7 @@ export function resolveFinding(
     tab: base.split(/[[.]/)[0] as ResumeTabType,
   };
 
-  if (HIGHLIGHTS_PATH_REGEX.test(base) && lineIndex !== undefined) {
+  if (HIGHLIGHTS_PATH_REGEX.test(base) && lineIndex) {
     const bulletIndex = Number(lineIndex);
     if (!Number.isNaN(bulletIndex)) {
       resolved.line = bulletIndex + 1;
@@ -85,10 +85,6 @@ export function useResumeLint(
   const debounced = useDebouncedValue(json, LINT_DEBOUNCE_MS);
 
   return useMemo(() => {
-    if (!debounced) {
-      return noFindingsByAnchorIdMap;
-    }
-
     const idMap = buildIdMap(debounced);
     const findingsByAnchorIdMap = new Map<string, IResolvedFinding[]>();
 

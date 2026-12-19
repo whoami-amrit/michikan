@@ -1,24 +1,30 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "tags": ["-internal"],
+  "treatConfigHintsAsErrors": true,
+  "treatTagHintsAsErrors": true,
+  "include": ["nsExports", "nsTypes"],
+  "rules": {
+    "cycles": "error"
+  },
+  "ignoreIssues": {
+    "apps/api/src/modules/resumes/extraction/pdf-helper.ts": ["exports", "types"],
+    "apps/api/src/modules/resumes/extraction/resume-normalizer.ts": ["exports"]
+  },
   "workspaces": {
     "apps/api": {
       "entry": ["src/main.ts!", "src/worker.main.ts!"],
       "ignore": ["scripts/**", "test/**"],
-      "ignoreBinaries": ["dotenv-run", "pdflatex"],
-      "ignoreDependencies": ["express"]
+      "ignoreBinaries": ["pdflatex"],
+      "ignoreDependencies": ["express", "pino-pretty", "js-tiktoken", "ts-node", "tsconfig-paths"]
     },
     "apps/web": {
       "ignore": ["src/components/ui/**"],
-      "ignoreDependencies": ["@tailwindcss/vite", "vite-plugin-svgr", "react-day-picker"]
+      "ignoreDependencies": ["react-day-picker"]
     },
     "apps/static": {
-      "ignore": ["src/components/ui/**"],
-      "ignoreDependencies": ["@astrojs/react", "@tailwindcss/vite"]
+      "ignore": ["src/components/ui/**"]
     },
-    "packages/database": {
-      "ignore": ["generated/**"]
-    },
+    "packages/database": {},
     "packages/shared": {}
   }
 }

@@ -11,7 +11,6 @@ import { AuthService } from './auth.service';
       name: EMAIL_QUEUE_NAME,
       defaultJobOptions: {
         ...COMMON_BULL_QUEUE_OPTIONS.defaultJobOptions,
-        // job data carries the plaintext otp, so don't keep it around in valkey
         removeOnComplete: true,
         removeOnFail: { age: 3600 },
       },

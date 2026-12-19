@@ -139,7 +139,7 @@ describe('resume-extraction.zod', () => {
     });
 
     it('satisfies OpenAI strict-mode invariants recursively on every node', () => {
-      const visitedObjectPaths: string[] = [];
+      const objectNodes: { node: JsonRecord; path: string }[] = [];
       const visitedPaths: string[] = [];
 
       walkJsonSchema(RESUME_EXTRACTION_JSON_SCHEMA, '$', (schemaNode, nodePath) => {
@@ -149,23 +149,24 @@ describe('resume-extraction.zod', () => {
           expect(schemaNode).not.toHaveProperty(forbiddenKeyword);
         }
 
-        if (schemaNode.type === 'object') {
-          visitedObjectPaths.push(nodePath);
-          expect(schemaNode.additionalProperties).toBe(false);
-
-          expect(isPlainRecord(schemaNode.properties)).toBe(true);
-          const propertyKeys = Object.keys(schemaNode.properties as JsonRecord);
-
-          expect(Array.isArray(schemaNode.required)).toBe(true);
-          const requiredKeys = schemaNode.required as unknown[];
-          expect(requiredKeys).toHaveLength(propertyKeys.length);
-          expect(new Set(requiredKeys).size).toBe(propertyKeys.length);
-          expect([...requiredKeys].sort()).toEqual([...propertyKeys].sort());
-        }
+        objectNodes.push({ node: schemaNode, path: nodePath });
       });
 
+      const strictObjects = objectNodes.filter(({ node }) => node.type === 'object');
+      for (const { node } of strictObjects) {
+        expect(node.additionalProperties).toBe(false);
+        expect(isPlainRecord(node.properties)).toBe(true);
+        const propertyKeys = Object.keys(node.properties as JsonRecord);
+
+        expect(Array.isArray(node.required)).toBe(true);
+        const requiredKeys = node.required as unknown[];
+        expect(requiredKeys).toHaveLength(propertyKeys.length);
+        expect(new Set(requiredKeys).size).toBe(propertyKeys.length);
+        expect([...requiredKeys].sort()).toEqual([...propertyKeys].sort());
+      }
+
       expect(visitedPaths.length).toBeGreaterThan(1);
-      expect(visitedObjectPaths).toEqual([
+      expect(strictObjects.map(({ path }) => path)).toEqual([
         '$',
         '$.properties.personalInfo',
         '$.properties.skills.items',
@@ -209,10 +210,7 @@ describe('resume-extraction.zod', () => {
       const payload = createValidFullPayload();
       const result = RawLlmResumeExtractionSchema.safeParse(payload);
 
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data).toEqual(payload);
-      }
+      expect(result).toEqual({ success: true, data: payload });
     });
 
     it('accepts empty strings and empty arrays for missing resume fields without strict validation errors', () => {

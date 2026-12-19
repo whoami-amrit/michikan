@@ -64,35 +64,35 @@ export const mergeDraftWithBlankDefaults = (
     },
     skills: Array.isArray(json?.skills)
       ? json.skills.map((item) => ({
-          category: toStringValue(item?.category),
-          skills: toStringValue(item?.skills),
+          category: toStringValue(item.category),
+          skills: toStringValue(item.skills),
         }))
       : [],
     experience: Array.isArray(json?.experience)
       ? json.experience.map((item) => ({
-          title: toStringValue(item?.title),
-          company: toStringValue(item?.company),
-          location: toStringValue(item?.location),
-          startDate: toStringValue(item?.startDate),
-          endDate: toStringValue(item?.endDate),
-          highlights: toStringValue(item?.highlights),
+          title: toStringValue(item.title),
+          company: toStringValue(item.company),
+          location: toStringValue(item.location),
+          startDate: toStringValue(item.startDate),
+          endDate: toStringValue(item.endDate),
+          highlights: toStringValue(item.highlights),
         }))
       : [],
     projects: Array.isArray(json?.projects)
       ? json.projects.map((item) => ({
-          title: toStringValue(item?.title),
-          url: toStringValue(item?.url),
-          highlights: toStringValue(item?.highlights),
-          technologies: toStringValue(item?.technologies),
+          title: toStringValue(item.title),
+          url: toStringValue(item.url),
+          highlights: toStringValue(item.highlights),
+          technologies: toStringValue(item.technologies),
         }))
       : [],
     education: Array.isArray(json?.education)
       ? json.education.map((item) => ({
-          institution: toStringValue(item?.institution),
-          degree: toStringValue(item?.degree),
-          field: toStringValue(item?.field),
-          graduationDate: toStringValue(item?.graduationDate),
-          specialRemark: toStringValue(item?.specialRemark),
+          institution: toStringValue(item.institution),
+          degree: toStringValue(item.degree),
+          field: toStringValue(item.field),
+          graduationDate: toStringValue(item.graduationDate),
+          specialRemark: toStringValue(item.specialRemark),
         }))
       : [],
     summary: toStringValue(json?.summary),
@@ -111,38 +111,38 @@ export const normalizeFormJsonToDraftJson = (
   },
   skills: Array.isArray(json?.skills)
     ? json.skills.map((item) => ({
-        category: toOptionalString(item?.category),
-        skills: toOptionalString(item?.skills),
+        category: toOptionalString(item.category),
+        skills: toOptionalString(item.skills),
       }))
     : [],
   experience: Array.isArray(json?.experience)
     ? json.experience.map((item) => {
-        const endDate = toOptionalString(item?.endDate)?.trim();
+        const endDate = toOptionalString(item.endDate)?.trim();
         return {
-          title: toOptionalString(item?.title),
-          company: toOptionalString(item?.company),
-          location: toOptionalString(item?.location),
-          startDate: toOptionalString(item?.startDate),
+          title: toOptionalString(item.title),
+          company: toOptionalString(item.company),
+          location: toOptionalString(item.location),
+          startDate: toOptionalString(item.startDate),
           endDate: endDate && endDate.length > 0 ? endDate : undefined,
-          highlights: toOptionalString(item?.highlights),
+          highlights: toOptionalString(item.highlights),
         };
       })
     : [],
   projects: Array.isArray(json?.projects)
     ? json.projects.map((item) => ({
-        title: toOptionalString(item?.title),
-        url: toOptionalString(item?.url),
-        highlights: toOptionalString(item?.highlights),
-        technologies: toOptionalString(item?.technologies),
+        title: toOptionalString(item.title),
+        url: toOptionalString(item.url),
+        highlights: toOptionalString(item.highlights),
+        technologies: toOptionalString(item.technologies),
       }))
     : [],
   education: Array.isArray(json?.education)
     ? json.education.map((item) => ({
-        institution: toOptionalString(item?.institution),
-        degree: toOptionalString(item?.degree),
-        field: toOptionalString(item?.field),
-        graduationDate: toOptionalString(item?.graduationDate),
-        specialRemark: toOptionalString(item?.specialRemark),
+        institution: toOptionalString(item.institution),
+        degree: toOptionalString(item.degree),
+        field: toOptionalString(item.field),
+        graduationDate: toOptionalString(item.graduationDate),
+        specialRemark: toOptionalString(item.specialRemark),
       }))
     : [],
   summary: toOptionalString(json?.summary),

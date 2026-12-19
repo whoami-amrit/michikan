@@ -6,12 +6,12 @@ import { AiRunStatus, Prisma, ResumeAnalysisError, ResumeAnalysisStatus } from '
 import {
   computeScore,
   IResumeAnalysisSnapshot,
-  IResumeJson,
   lintResume,
   llmFeedbackSchema,
   postProcessLlmFindings,
   RESUME_FEEDBACK_JSON_SCHEMA,
   RESUME_FEEDBACK_SCHEMA_NAME,
+  ResumeJsonSchema,
 } from 'shared';
 
 import { AiFatalError, AiRetryableError } from '@/infra/ai/ai.errors';
@@ -60,14 +60,14 @@ export class AnalyzerService extends WorkerHost {
 
   async process(job: Job<IAnalyzerJobData>) {
     const { data } = job;
-    const { type: name } = data;
+    const name: string = data.type;
 
     switch (name) {
       case RESUME_ANALYZER_JOB_NAME:
         await this.handleResumeAnalysis(data);
         break;
       default:
-        this.logger.error('Received analysis job with unknown name: ' + (name as string));
+        this.logger.error('Received analysis job with unknown name: ' + name);
         throw new UnrecoverableError('Unknown job name');
     }
   }
@@ -119,7 +119,7 @@ export class AnalyzerService extends WorkerHost {
         );
       }
 
-      const resumeJson = resume.json as unknown as IResumeJson;
+      const resumeJson = ResumeJsonSchema.parse(resume.json);
       const { payload, idMap } = buildResumePromptInput(resumeJson, new Date());
 
       const { data, usage } = await this.aiService.generateJson({

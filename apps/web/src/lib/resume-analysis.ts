@@ -101,8 +101,8 @@ function sectionRank(sectionId: string): ISectionRank {
   const [, kind, entry, bullet] = match;
   return {
     section: SECTION_ORDER.indexOf(kind as (typeof SECTION_ORDER)[number]),
-    entry: Number(entry ?? 0),
-    bullet: Number(bullet ?? 0),
+    entry: Number(entry || 0),
+    bullet: Number(bullet || 0),
   };
 }
 

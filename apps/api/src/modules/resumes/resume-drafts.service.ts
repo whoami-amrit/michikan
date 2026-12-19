@@ -33,8 +33,7 @@ import { getPdfPageCount } from './extraction/pdf-helper';
 import type { IExtractResumeJobData } from './extraction/types';
 import { ResumeService } from './resumes.service';
 
-/** @internal */
-export const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_DRAFT_NAME_LENGTH = 50;
 
 function sanitizeFilenameToDraftName(filename?: string | null): string {
@@ -53,9 +52,6 @@ function sanitizeFilenameToDraftName(filename?: string | null): string {
   return collapsed.slice(0, MAX_DRAFT_NAME_LENGTH).trim() || 'Untitled';
 }
 
-/**
- * Manages persisted resume drafts and transactional promotion into saved resumes.
- */
 @Injectable()
 export class ResumeDraftsService {
   private readonly logger = new Logger(ResumeDraftsService.name);
@@ -69,10 +65,6 @@ export class ResumeDraftsService {
     private readonly extractQueue: Queue<IExtractResumeJobData>,
   ) {}
 
-  /**
-   * Validates an uploaded resume file fail-fast, reserves AI quota, stages the
-   * file in S3, creates a QUEUED draft, and enqueues asynchronous extraction.
-   */
   async startExtraction(
     userId: number,
     file: Express.Multer.File | undefined,
@@ -138,9 +130,6 @@ export class ResumeDraftsService {
     }
   }
 
-  /**
-   * Lists non-expired drafts owned by the user ordered by most recently updated.
-   */
   listDrafts(userId: number): Promise<IResumeDraftListItem[]> {
     return this.prisma.resumeDraft.findMany({
       where: { userId, expiresAt: { gt: new Date() } },
@@ -157,9 +146,6 @@ export class ResumeDraftsService {
     });
   }
 
-  /**
-   * Creates a manual resume draft with a 30-day rolling expiration window.
-   */
   async createDraft(
     userId: number,
     dto: ICreateResumeDraftDto,
@@ -178,17 +164,11 @@ export class ResumeDraftsService {
     return { draft: this.toDraftResponse(draft) };
   }
 
-  /**
-   * Fetches a single non-expired draft owned by the user.
-   */
   async getDraft(userId: number, draftId: string): Promise<IResumeDraftResponse> {
     const draft = await this.findOwnedActiveDraft(userId, draftId);
     return this.toDraftResponse(draft);
   }
 
-  /**
-   * Partially updates an owned non-expired draft and refreshes its 30-day TTL.
-   */
   async updateDraft(
     userId: number,
     draftId: string,
@@ -218,14 +198,9 @@ export class ResumeDraftsService {
     return this.toDraftResponse(updated);
   }
 
-  /**
-   * Validates and atomically promotes an active draft into a saved Resume,
-   * deleting the draft in the same transaction before triggering auto-analysis.
-   */
   async publishDraft(userId: number, draftId: string, body?: unknown): Promise<Resume> {
     const draft = await this.findOwnedActiveDraft(userId, draftId);
 
-    // Allow publishing with stored draft fields (empty body) or latest editor payload override.
     const bodyObj =
       body && typeof body === 'object' && !Array.isArray(body)
         ? (body as Record<string, unknown>)
@@ -241,7 +216,6 @@ export class ResumeDraftsService {
     }
 
     const createdResume = await this.prisma.$transaction(async (tx) => {
-      // Delete first inside the transaction so concurrent publish requests cannot create duplicates.
       const deleted = await tx.resumeDraft.deleteMany({
         where: { id: draftId, userId, expiresAt: { gt: new Date() } },
       });
@@ -264,9 +238,6 @@ export class ResumeDraftsService {
     return this.prisma.resume.findUniqueOrThrow({ where: { id: createdResume.id } });
   }
 
-  /**
-   * Hard-deletes a draft owned by the user.
-   */
   async deleteDraft(userId: number, draftId: string): Promise<void> {
     const result = await this.prisma.resumeDraft.deleteMany({
       where: { id: draftId, userId },

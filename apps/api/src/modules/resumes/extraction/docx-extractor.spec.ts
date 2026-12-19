@@ -149,8 +149,8 @@ function patchZipDeclaredSizes(zipBuffer: Buffer, sizeOverrides: Record<string, 
     const localHeaderOffset = patched.readUInt32LE(cursor + 42);
     const entryName = patched.subarray(cursor + 46, cursor + 46 + nameLength).toString('utf8');
 
-    const overrideSize = sizeOverrides[entryName];
-    if (overrideSize !== undefined) {
+    if (Object.hasOwn(sizeOverrides, entryName)) {
+      const overrideSize = sizeOverrides[entryName];
       patched.writeUInt32LE(overrideSize >>> 0, cursor + 24);
       if (patched.readUInt32LE(localHeaderOffset) === 0x04034b50) {
         patched.writeUInt32LE(overrideSize >>> 0, localHeaderOffset + 22);

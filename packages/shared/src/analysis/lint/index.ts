@@ -241,8 +241,8 @@ function spelledNumbers(line: string): string[] {
       return;
     }
 
-    const prev = chunks[i - 1]?.toLowerCase();
-    const next = chunks[i + 1]?.toLowerCase();
+    const prev = i > 0 ? chunks[i - 1].toLowerCase() : undefined;
+    const next = i + 1 < chunks.length ? chunks[i + 1].toLowerCase() : undefined;
 
     if (MAGNITUDES.has(lower) && prev !== undefined && DIGIT_REGEX.test(prev.slice(-1))) {
       return;

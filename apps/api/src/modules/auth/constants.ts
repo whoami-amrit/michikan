@@ -10,6 +10,6 @@ export const TOKEN_VALIDITY_MAP: Record<JwtTokenType, number> = {
   refresh: 7 * 24 * 60 * 60 * 1000,
 };
 
-export const OTP_VALIDITY_MS = 10 * 60 * 1000; // 10 minutes
+export const OTP_VALIDITY_MS = 10 * 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
-export const OTP_LOCKOUT_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const OTP_LOCKOUT_WINDOW_MS = 24 * 60 * 60 * 1000;

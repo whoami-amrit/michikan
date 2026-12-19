@@ -32,9 +32,6 @@ export function LoginForm() {
 
   const onSubmit: SubmitHandler<ILoginDto> = async (data) => {
     try {
-      // NOTE: api has a retry hook that will refresh the token if it is expired
-      // and redirect to /login; so we should use ky directly here otherwise it
-      // will cause a page reload
       await ky.post(`${API_PREFIX}/auth/login`, { json: data });
       await resetCurrentUser();
       await navigate('/resumes');
@@ -47,8 +44,12 @@ export function LoginForm() {
   };
 
   return (
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
-    <form className="flex flex-col gap-6" onSubmit={handleSubmit(onSubmit)}>
+    <form
+      className="flex flex-col gap-6"
+      onSubmit={(event) => {
+        void handleSubmit(onSubmit)(event);
+      }}
+    >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="text-2xl font-bold">Login to your account</h1>
@@ -64,9 +65,7 @@ export function LoginForm() {
         <Field>
           <div className="flex items-center">
             <FieldLabel htmlFor="password">Password</FieldLabel>
-            {
-              // todo: handle forgot password case
-            }
+            {}
             <a href="#" className="ml-auto text-sm underline-offset-4 hover:underline">
               Forgot your password?
             </a>

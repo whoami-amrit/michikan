@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 
 import { AiFatalError, AiRetryableError } from './ai.errors';
-import { AI_MODEL, AI_TIMEOUT_MS, AiService, OPENROUTER_URL } from './ai.service';
+import { AiService } from './ai.service';
 import type { IOpenRouterRequest, OpenRouterContentPart } from './openrouter.types';
 
 const TestOutputSchema = z.object({
@@ -88,11 +88,11 @@ describe('AiService', () => {
       zodSchema: TestOutputSchema,
     });
 
-    expect(timeoutSpy).toHaveBeenCalledWith(AI_TIMEOUT_MS);
+    expect(timeoutSpy).toHaveBeenCalledWith(30_000);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     const [url, init] = fetchSpy.mock.calls[0];
-    expect(url).toBe(OPENROUTER_URL);
+    expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
     expect(init?.method).toBe('POST');
     expect(init?.headers).toEqual({
       Authorization: 'Bearer test-default-key',
@@ -103,7 +103,7 @@ describe('AiService', () => {
 
     const parsedBody = JSON.parse(init?.body as string) as IOpenRouterRequest;
     expect(parsedBody).toEqual({
-      model: AI_MODEL,
+      model: 'openai/gpt-4o-mini',
       messages: [
         { role: 'system', content: 'System prompt' },
         { role: 'user', content: 'Analyze this resume' },
@@ -292,10 +292,7 @@ describe('AiService', () => {
     );
 
     expect(error).toBeInstanceOf(AiFatalError);
-    if (error instanceof AiFatalError) {
-      expect(error.reason).toBe('credits');
-      expect(error.generationId).toBe('gen-402');
-    }
+    expect(error).toMatchObject({ reason: 'credits', generationId: 'gen-402' });
   });
 
   it.each([400, 401])('classifies HTTP %i as AiFatalError with client reason', async (status) => {
@@ -314,10 +311,7 @@ describe('AiService', () => {
     );
 
     expect(error).toBeInstanceOf(AiFatalError);
-    if (error instanceof AiFatalError) {
-      expect(error.reason).toBe('client');
-      expect(error.generationId).toBe(`gen-${status}`);
-    }
+    expect(error).toMatchObject({ reason: 'client', generationId: `gen-${status}` });
   });
 
   it.each([408, 429, 500, 503])(
@@ -338,10 +332,7 @@ describe('AiService', () => {
       );
 
       expect(error).toBeInstanceOf(AiRetryableError);
-      if (error instanceof AiRetryableError) {
-        expect(error.reason).toBe('provider');
-        expect(error.generationId).toBe(`gen-${status}`);
-      }
+      expect(error).toMatchObject({ reason: 'provider', generationId: `gen-${status}` });
     },
   );
 
@@ -359,9 +350,7 @@ describe('AiService', () => {
     );
 
     expect(error).toBeInstanceOf(AiRetryableError);
-    if (error instanceof AiRetryableError) {
-      expect(error.reason).toBe('provider');
-    }
+    expect(error).toMatchObject({ reason: 'provider' });
   });
 
   it('classifies content_filter finish_reason as AiFatalError with content_filter reason', async () => {
@@ -383,10 +372,7 @@ describe('AiService', () => {
     );
 
     expect(error).toBeInstanceOf(AiFatalError);
-    if (error instanceof AiFatalError) {
-      expect(error.reason).toBe('content_filter');
-      expect(error.generationId).toBe('gen-filter');
-    }
+    expect(error).toMatchObject({ reason: 'content_filter', generationId: 'gen-filter' });
   });
 
   it('classifies length finish_reason as AiRetryableError with output reason', async () => {
@@ -408,10 +394,7 @@ describe('AiService', () => {
     );
 
     expect(error).toBeInstanceOf(AiRetryableError);
-    if (error instanceof AiRetryableError) {
-      expect(error.reason).toBe('output');
-      expect(error.generationId).toBe('gen-length');
-    }
+    expect(error).toMatchObject({ reason: 'output', generationId: 'gen-length' });
   });
 
   it.each([
@@ -463,8 +446,6 @@ describe('AiService', () => {
     );
 
     expect(error).toBeInstanceOf(AiRetryableError);
-    if (error instanceof AiRetryableError) {
-      expect(error.reason).toBe('output');
-    }
+    expect(error).toMatchObject({ reason: 'output' });
   });
 });

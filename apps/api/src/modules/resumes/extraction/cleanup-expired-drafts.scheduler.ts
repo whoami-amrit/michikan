@@ -3,9 +3,6 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 
-/**
- * Registers the daily BullMQ repeatable scheduler that purges expired resume drafts.
- */
 @Injectable()
 export class CleanupExpiredDraftsScheduler implements OnModuleInit {
   constructor(

@@ -170,7 +170,7 @@ export class AuthService {
       },
     });
 
-    const refreshPayload = await this.decodeRefreshToken(req.cookies?.[REFRESH_TOKEN_COOKIE_NAME]);
+    const refreshPayload = await this.decodeRefreshToken(req.cookies[REFRESH_TOKEN_COOKIE_NAME]);
     const sessionId = refreshPayload?.sub === userId ? refreshPayload.sid : crypto.randomUUID();
 
     await this.getTokensAndUpsertSession(
@@ -185,11 +185,6 @@ export class AuthService {
     await this.prisma.verifyOtp.delete({ where: { userId } });
   }
 
-  /**
-   * Shared abuse guard for both verify-otp and resend-otp: caps combined
-   * attempts at OTP_MAX_ATTEMPTS within a rolling OTP_LOCKOUT_WINDOW_MS
-   * window, so resending can't be used to reset a verify lockout.
-   */
   private async registerOtpAttempt(userId: User['id']) {
     const record = await this.prisma.verifyOtp.findUnique({ where: { userId } });
 
@@ -256,7 +251,7 @@ export class AuthService {
 
   async logout(userId: User['id'], req: Request, res: Response): Promise<void> {
     const refreshPayload = await this.decodeRefreshToken(
-      req.cookies?.[REFRESH_TOKEN_COOKIE_NAME],
+      req.cookies[REFRESH_TOKEN_COOKIE_NAME],
       true,
     );
 
@@ -275,13 +270,17 @@ export class AuthService {
       throw new UnauthorizedException('You need to login once again');
     }
 
-    const payload = await this.verifyToken<IJwtRefreshPayload>(refreshToken, req);
+    const payload = await this.verifyToken<IJwtRefreshPayload | { type?: string }>(
+      refreshToken,
+      req,
+    );
     if (payload.type !== 'refresh') {
       throw new UnauthorizedException('Token is invalid or expired');
     }
 
+    const refreshPayload = payload as IJwtRefreshPayload;
     const session = await this.prisma.session.findUnique({
-      where: { id: payload.sid, userId: payload.sub },
+      where: { id: refreshPayload.sid, userId: refreshPayload.sub },
       include: { account: true },
     });
     if (!session) {
@@ -410,11 +409,14 @@ export class AuthService {
     }
 
     try {
-      const payload = await this.jwtService.verifyAsync<IJwtRefreshPayload>(token, {
-        secret: this.config.jwtSecret,
-        ...(ignoreExpiration ? { ignoreExpiration: true } : {}),
-      });
-      return payload.type === 'refresh' ? payload : null;
+      const payload = await this.jwtService.verifyAsync<IJwtRefreshPayload | { type?: string }>(
+        token,
+        {
+          secret: this.config.jwtSecret,
+          ...(ignoreExpiration ? { ignoreExpiration: true } : {}),
+        },
+      );
+      return payload.type === 'refresh' ? (payload as IJwtRefreshPayload) : null;
     } catch {
       return null;
     }
@@ -452,8 +454,8 @@ export class AuthService {
 
   private extractSessionMetadata(req: Request): Pick<Session, 'ip' | 'userAgent'> {
     return {
-      ip: req?.ip ?? req?.socket?.remoteAddress ?? 'unknown',
-      userAgent: req?.headers['user-agent'] ?? 'unknown',
+      ip: req.ip ?? req.socket.remoteAddress ?? 'unknown',
+      userAgent: req.headers['user-agent'] ?? 'unknown',
     };
   }
 }

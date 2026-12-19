@@ -38,7 +38,7 @@ import { LoggerModule as PinoLoggerModule } from 'nestjs-pino';
                 }
               : undefined,
         },
-        forRoutes: ['*path'], // NOTE: nestjs 11 uses path-to-regexp which changed wildcard patterns
+        forRoutes: ['*path'],
         exclude: [{ method: RequestMethod.GET, path: '*path/health' }],
       }),
     }),

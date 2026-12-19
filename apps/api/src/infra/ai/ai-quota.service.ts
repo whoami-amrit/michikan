@@ -8,8 +8,7 @@ import { PrismaService } from '@/infra/database/prisma.service';
 
 import type { IAiUsage } from './ai.service';
 
-/** @internal */
-export const FREE_RUN_LIMIT = 10;
+const FREE_RUN_LIMIT = 10;
 const PRO_DAILY_RUN_LIMIT = 100;
 export const RESERVATION_TTL_MS = 15 * 60 * 1000;
 

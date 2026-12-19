@@ -32,12 +32,9 @@ import {
 import { normalizeExtractedResume } from './resume-normalizer';
 import type { IExtractResumeJobData } from './types';
 
-/** @internal */
-export const RESUME_EXTRACTION_MODEL = 'openai/gpt-6-luna';
-/** @internal */
-export const RESUME_EXTRACTION_TIMEOUT_MS = 45_000;
-/** @internal */
-export const RESUME_EXTRACTION_MAX_TOKENS = 4_096;
+const RESUME_EXTRACTION_MODEL = 'openai/gpt-6-luna';
+const RESUME_EXTRACTION_TIMEOUT_MS = 45_000;
+const RESUME_EXTRACTION_MAX_TOKENS = 4_096;
 
 interface IPreparedExtractionInput {
   user: OpenRouterContentPart[];
@@ -146,10 +143,6 @@ async function buildExtractionInput(
   }
 }
 
-/**
- * BullMQ worker processor that executes multimodal resume extraction jobs
- * and periodic cleanup of expired resume drafts.
- */
 @Injectable()
 @Processor(RESUME_EXTRACT_QUEUE_NAME, { concurrency: 5, lockDuration: 60_000 })
 export class ExtractResumeProcessor extends WorkerHost {
@@ -184,7 +177,7 @@ export class ExtractResumeProcessor extends WorkerHost {
     const result = await this.prismaService.resumeDraft.deleteMany({
       where: { expiresAt: { lte: new Date() } },
     });
-    this.logger.log(`Cleaned up ${result?.count ?? 0} expired resume drafts`);
+    this.logger.log(`Cleaned up ${result.count} expired resume drafts`);
   }
 
   private async handleExtractResume(job: Job<IExtractResumeJobData>): Promise<void> {

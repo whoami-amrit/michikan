@@ -8,8 +8,7 @@
   "scripts": {
     "build": "tsc -b",
     "dev": "tsc -b --watch",
-    "check:types": "tsc -p tsconfig.esm.json --noEmit",
-    "check:cycles": "madge --circular --extensions ts src --exclude \".*/generated/.*\""
+    "check:types": "tsc -p tsconfig.esm.json --noEmit"
   },
   "keywords": [],
   "author": "Amrit Borah",

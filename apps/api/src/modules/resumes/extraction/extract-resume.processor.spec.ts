@@ -13,14 +13,11 @@ import type { S3Service } from '@/infra/storage/s3.service';
 
 import { CleanupExpiredDraftsScheduler } from './cleanup-expired-drafts.scheduler';
 import type { IDocxContent } from './docx-extractor';
-import {
-  ExtractResumeProcessor,
-  RESUME_EXTRACTION_MAX_TOKENS,
-  RESUME_EXTRACTION_MODEL,
-  RESUME_EXTRACTION_TIMEOUT_MS,
-} from './extract-resume.processor';
+import * as docxExtractor from './docx-extractor';
+import { ExtractResumeProcessor } from './extract-resume.processor';
 import { InvalidResumeFileError } from './file-validator';
 import type { IPdfMetadata } from './pdf-helper';
+import * as pdfHelper from './pdf-helper';
 import {
   RESUME_EXTRACTION_SYSTEM_PROMPT,
   RESUME_EXTRACTION_USER_INSTRUCTIONS,
@@ -34,16 +31,12 @@ import {
 import * as resumeNormalizer from './resume-normalizer';
 import type { IExtractResumeJobData } from './types';
 
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
+
 const mockExtractPdfMetadata = jest.fn<Promise<IPdfMetadata>, [Buffer]>();
 const mockExtractDocxContent = jest.fn<Promise<IDocxContent>, [Buffer]>();
-
-jest.mock('./pdf-helper', () => ({
-  extractPdfMetadata: (buffer: Buffer) => mockExtractPdfMetadata(buffer),
-}));
-
-jest.mock('./docx-extractor', () => ({
-  extractDocxContent: (buffer: Buffer) => mockExtractDocxContent(buffer),
-}));
 
 function makeRawExtraction(
   overrides: Partial<RawLlmResumeExtraction> = {},
@@ -117,7 +110,7 @@ function makeExtractJob(
     opts: { attempts?: number };
   }> = {},
 ): Job<IExtractResumeJobData> {
-  return {
+  return asStub<Job<IExtractResumeJobData>>({
     name: jobOverrides.name ?? EXTRACT_RESUME_JOB_NAME,
     attemptsMade: jobOverrides.attemptsMade ?? 1,
     opts: jobOverrides.opts ?? { attempts: 2 },
@@ -130,7 +123,7 @@ function makeExtractJob(
       originalFilename: 'jane-resume.pdf',
       ...dataOverrides,
     },
-  } as unknown as Job<IExtractResumeJobData>;
+  });
 }
 
 async function captureRejectedError(promise: Promise<unknown>): Promise<unknown> {
@@ -218,11 +211,18 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
     getObjectBuffer = jest.fn();
     deleteObject = jest.fn().mockResolvedValue(undefined);
 
-    const aiServiceMock = {
-      generateJson,
-    } as unknown as AiService;
+    jest
+      .spyOn(pdfHelper, 'extractPdfMetadata')
+      .mockImplementation((buffer) => mockExtractPdfMetadata(buffer));
+    jest
+      .spyOn(docxExtractor, 'extractDocxContent')
+      .mockImplementation((buffer) => mockExtractDocxContent(buffer));
 
-    const prismaMock = {
+    const aiServiceMock = asStub<AiService>({
+      generateJson,
+    });
+
+    const prismaMock = asStub<PrismaService>({
       aiRun: { findUnique: aiRunFindUnique },
       resumeDraft: {
         findUnique: resumeDraftFindUnique,
@@ -230,17 +230,17 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
         deleteMany: resumeDraftDeleteMany,
       },
       $transaction: prismaTransaction,
-    } as unknown as PrismaService;
+    });
 
-    const aiQuotaMock = {
+    const aiQuotaMock = asStub<AiQuotaService>({
       settleSucceeded,
       settleFailed,
-    } as unknown as AiQuotaService;
+    });
 
-    const s3Mock = {
+    const s3Mock = asStub<S3Service>({
       getObjectBuffer,
       deleteObject,
-    } as unknown as S3Service;
+    });
 
     const aiCfg: IAIConfig = {
       openRouterApiKey: 'test-default-key',
@@ -287,11 +287,11 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
 
       expect(generateJson).toHaveBeenCalledWith({
         apiKey: 'test-ocr-key',
-        model: RESUME_EXTRACTION_MODEL,
+        model: 'openai/gpt-6-luna',
         reasoning: { effort: 'none' },
         temperature: null,
-        timeoutMs: RESUME_EXTRACTION_TIMEOUT_MS,
-        maxTokens: RESUME_EXTRACTION_MAX_TOKENS,
+        timeoutMs: 45_000,
+        maxTokens: 4_096,
         system: RESUME_EXTRACTION_SYSTEM_PROMPT,
         user: [
           {
@@ -313,31 +313,27 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
         zodSchema: RawLlmResumeExtractionSchema,
         plugins: [{ id: 'file-parser', pdf: { engine: 'native' } }],
       });
-      expect(RESUME_EXTRACTION_MODEL).toBe('openai/gpt-6-luna');
-      expect(RESUME_EXTRACTION_TIMEOUT_MS).toBe(45_000);
-      expect(RESUME_EXTRACTION_MAX_TOKENS).toBe(4_096);
-
       expect(txResumeDraftUpdateMany).toHaveBeenCalledTimes(1);
-      const doneCall = txResumeDraftUpdateMany.mock.calls[0]?.[0];
-      expect(doneCall?.where).toEqual({ id: 'draft_123', extractionAiRunId: 55 });
-      expect(doneCall?.data).toMatchObject({
+      const doneCall = txResumeDraftUpdateMany.mock.calls[0][0];
+      expect(doneCall.where).toEqual({ id: 'draft_123', extractionAiRunId: 55 });
+      expect(doneCall.data).toMatchObject({
         extractionStatus: ResumeExtractionStatus.DONE,
         extractionError: null,
         name: 'Jane Doe - Backend Engineer',
         warnings: [],
       });
-      expect(doneCall?.data.json.personalInfo).toMatchObject({
+      expect(doneCall.data.json.personalInfo).toMatchObject({
         name: 'Jane Doe',
         github: 'https://github.com/janedoe',
       });
-      expect(doneCall?.data.json.experience).toEqual([
+      expect(doneCall.data.json.experience).toEqual([
         expect.objectContaining({
           isCurrentRole: true,
           startDate: '2022-01-15',
           highlights: 'Built scalable job queues',
         }),
       ]);
-      expect(doneCall?.data.unclassified).toEqual([
+      expect(doneCall.data.unclassified).toEqual([
         expect.objectContaining({
           suggestedTitle: 'Certifications',
           category: 'certifications',
@@ -374,11 +370,10 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
       expect(mockExtractDocxContent).toHaveBeenCalledWith(docxBuffer);
       expect(generateJson).toHaveBeenCalledTimes(1);
 
-      const generateArgs = generateJson.mock.calls[0]?.[0];
-      expect(generateArgs).toBeDefined();
-      expect(generateArgs?.plugins).toBeUndefined();
-      expect(generateArgs && 'plugins' in generateArgs).toBe(false);
-      expect(generateArgs?.user).toEqual([
+      const generateArgs = generateJson.mock.calls[0][0];
+      expect(generateArgs.plugins).toBeUndefined();
+      expect('plugins' in generateArgs).toBe(false);
+      expect(generateArgs.user).toEqual([
         {
           type: 'text',
           text: `${combinedText}\n\n[HARVESTED_LINKS]\nhttps://janedoe.dev`,
@@ -390,8 +385,8 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
         sourceTextForRecall: combinedText,
       });
 
-      const doneCall = txResumeDraftUpdateMany.mock.calls[0]?.[0];
-      expect(doneCall?.data.warnings).toEqual(
+      const doneCall = txResumeDraftUpdateMany.mock.calls[0][0];
+      expect(doneCall.data.warnings).toEqual(
         expect.arrayContaining([expect.objectContaining({ code: 'PARTIAL_OCR_LOW_CONFIDENCE' })]),
       );
       expect(settleSucceeded).toHaveBeenCalledWith(55, usage, txMarker);
@@ -422,11 +417,10 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
         expect(mockExtractPdfMetadata).not.toHaveBeenCalled();
         expect(mockExtractDocxContent).not.toHaveBeenCalled();
 
-        const generateArgs = generateJson.mock.calls[0]?.[0];
-        expect(generateArgs).toBeDefined();
-        expect(generateArgs?.plugins).toBeUndefined();
-        expect(generateArgs && 'plugins' in generateArgs).toBe(false);
-        expect(generateArgs?.user).toEqual([
+        const generateArgs = generateJson.mock.calls[0][0];
+        expect(generateArgs.plugins).toBeUndefined();
+        expect('plugins' in generateArgs).toBe(false);
+        expect(generateArgs.user).toEqual([
           {
             type: 'image_url',
             image_url: {
@@ -443,10 +437,10 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
           sourceFilename: filename,
           sourceTextForRecall: null,
         });
-        const doneCall = txResumeDraftUpdateMany.mock.calls[0]?.[0];
-        expect(doneCall?.where).toEqual({ id: 'draft_123', extractionAiRunId: 55 });
-        expect(doneCall?.data.extractionStatus).toBe(ResumeExtractionStatus.DONE);
-        expect(doneCall?.data.warnings).toEqual([]);
+        const doneCall = txResumeDraftUpdateMany.mock.calls[0][0];
+        expect(doneCall.where).toEqual({ id: 'draft_123', extractionAiRunId: 55 });
+        expect(doneCall.data.extractionStatus).toBe(ResumeExtractionStatus.DONE);
+        expect(doneCall.data.warnings).toEqual([]);
         expect(settleSucceeded).toHaveBeenCalledWith(55, usage, txMarker);
         expect(deleteObject).toHaveBeenCalledWith('extract-tmp/7/draft_123');
       },
@@ -490,7 +484,7 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
 
     it('throws UnrecoverableError when aiRunId is missing, AiRun is missing/not RESERVED, or ResumeDraft is missing', async () => {
       await expect(
-        processor.process(makeExtractJob({ aiRunId: undefined as unknown as number })),
+        processor.process(makeExtractJob({ aiRunId: asStub<number>(undefined) })),
       ).rejects.toThrow(UnrecoverableError);
 
       aiRunFindUnique.mockResolvedValueOnce(null);
@@ -693,10 +687,10 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
 
   describe('CLEANUP_EXPIRED_DRAFTS_JOB_NAME & CleanupExpiredDraftsScheduler', () => {
     it('deletes expired drafts when processing CLEANUP_EXPIRED_DRAFTS_JOB_NAME', async () => {
-      const cleanupJob = {
+      const cleanupJob = asStub<Job<IExtractResumeJobData>>({
         name: CLEANUP_EXPIRED_DRAFTS_JOB_NAME,
         data: {},
-      } as unknown as Job<IExtractResumeJobData>;
+      });
 
       await processor.process(cleanupJob);
 
@@ -709,9 +703,9 @@ describe('ExtractResumeProcessor & CleanupExpiredDraftsScheduler', () => {
 
     it('registers daily cleanup scheduler on module init', async () => {
       const upsertJobScheduler = jest.fn().mockResolvedValue({});
-      const queueMock = {
+      const queueMock = asStub<Queue>({
         upsertJobScheduler,
-      } as unknown as Queue;
+      });
 
       const scheduler = new CleanupExpiredDraftsScheduler(queueMock);
       await scheduler.onModuleInit();
