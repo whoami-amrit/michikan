@@ -24,17 +24,20 @@ import type { PrismaService } from '@/infra/database/prisma.service';
 
 import { AnalyzerService } from './analysis/analyzer.processor';
 import { GuestAnalysisService } from './analysis/guest-analysis.service';
-import {
-  GUEST_ANALYSIS_JOB_TTL_SECONDS,
-  GUEST_ANALYSIS_RATE_LIMIT,
-  GUEST_ANALYSIS_RATE_WINDOW_SECONDS,
-  GUEST_ANALYSIS_UNGATED_UNTIL_KEY,
-  GUEST_ANALYSIS_UNGATED_WINDOW_MS,
-  GuestAnalysisStore,
-} from './analysis/guest-analysis.store';
+import { GuestAnalysisStore } from './analysis/guest-analysis.store';
 import type { IAnalyzerJobData, IGuestResumeAnalyzerJobData } from './analysis/types';
 import { ResumeController } from './resumes.controller';
 import { ResumeService } from './resumes.service';
+
+const GUEST_ANALYSIS_UNGATED_WINDOW_MS = 48 * 60 * 60 * 1000;
+const GUEST_ANALYSIS_RATE_LIMIT = 5;
+const GUEST_ANALYSIS_RATE_WINDOW_SECONDS = 24 * 60 * 60;
+const GUEST_ANALYSIS_JOB_TTL_SECONDS = 15 * 60;
+const GUEST_ANALYSIS_UNGATED_UNTIL_KEY = 'guest-analysis:ungated-until';
+
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
 
 function makeValidResumeJson(): IResumeJson {
   return {
@@ -110,7 +113,7 @@ function createFakeRedisClient() {
 describe('GuestAnalysisStore', () => {
   it('initializes the 48-hour timer once via NX and preserves it across subsequent calls', async () => {
     const redis = createFakeRedisClient();
-    const queue = { client: Promise.resolve(redis) } as unknown as Queue<IAnalyzerJobData>;
+    const queue = asStub<Queue<IAnalyzerJobData>>({ client: Promise.resolve(redis) });
     const store = new GuestAnalysisStore(queue);
 
     const startMs = Date.parse('2026-12-15T14:00:00.000Z');
@@ -125,7 +128,7 @@ describe('GuestAnalysisStore', () => {
 
   it('enforces per-IP rate limits with 24h TTL and refunds cleanly', async () => {
     const redis = createFakeRedisClient();
-    const queue = { client: Promise.resolve(redis) } as unknown as Queue<IAnalyzerJobData>;
+    const queue = asStub<Queue<IAnalyzerJobData>>({ client: Promise.resolve(redis) });
     const store = new GuestAnalysisStore(queue);
 
     for (let i = 0; i < GUEST_ANALYSIS_RATE_LIMIT; i += 1) {
@@ -139,6 +142,7 @@ describe('GuestAnalysisStore', () => {
 
     await expect(store.reserveRateLimit('203.0.113.10')).rejects.toMatchObject({
       status: HttpStatus.TOO_MANY_REQUESTS,
+      message: 'Guest analysis limit reached. Create a free account for 10 daily AI analysis runs.',
     });
 
     await store.releaseRateLimit('203.0.113.10');
@@ -147,7 +151,7 @@ describe('GuestAnalysisStore', () => {
 
   it('stores, updates, validates, and deletes ephemeral job records', async () => {
     const redis = createFakeRedisClient();
-    const queue = { client: Promise.resolve(redis) } as unknown as Queue<IAnalyzerJobData>;
+    const queue = asStub<Queue<IAnalyzerJobData>>({ client: Promise.resolve(redis) });
     const store = new GuestAnalysisStore(queue);
 
     expect(await store.getJob('short')).toBeNull();
@@ -198,10 +202,10 @@ describe('GuestAnalysisService', () => {
       ...overrides,
     };
 
-    const queue = {
+    const queue = asStub<Queue<IAnalyzerJobData>>({
       add: queueAdd,
       client: Promise.resolve(redis),
-    } as unknown as Queue<IAnalyzerJobData>;
+    });
 
     store = new GuestAnalysisStore(queue);
     service = new GuestAnalysisService(queue, store, appCfg);
@@ -361,9 +365,9 @@ describe('ResumeController guest analysis endpoints', () => {
       'getGuestAnalysis',
     )?.value as ((...args: never[]) => unknown) | undefined;
 
-    expect(configHandler).toBeDefined();
-    expect(postHandler).toBeDefined();
-    expect(getHandler).toBeDefined();
+    expect(typeof configHandler).toBe('function');
+    expect(typeof postHandler).toBe('function');
+    expect(typeof getHandler).toBe('function');
     expect(reflector.get<boolean>(PUBLIC_ACCESS_TAG, configHandler!)).toBe(true);
     expect(reflector.get<boolean>(PUBLIC_ACCESS_TAG, postHandler!)).toBe(true);
     expect(reflector.get<boolean>(PUBLIC_ACCESS_TAG, getHandler!)).toBe(true);
@@ -420,12 +424,20 @@ describe('ResumeController guest analysis endpoints', () => {
     startAnalysis.mockRejectedValueOnce(
       new ForbiddenException('Guest AI analysis window has ended.'),
     );
-    await request(app.getHttpServer()).post('/resumes/guest/analysis').send({ json }).expect(403);
+    const forbiddenRes = await request(app.getHttpServer())
+      .post('/resumes/guest/analysis')
+      .send({ json })
+      .expect(403);
+    expect(forbiddenRes.status).toBe(403);
 
     startAnalysis.mockRejectedValueOnce(
       new HttpException('Guest analysis limit reached.', HttpStatus.TOO_MANY_REQUESTS),
     );
-    await request(app.getHttpServer()).post('/resumes/guest/analysis').send({ json }).expect(429);
+    const rateLimitedRes = await request(app.getHttpServer())
+      .post('/resumes/guest/analysis')
+      .send({ json })
+      .expect(429);
+    expect(rateLimitedRes.status).toBe(429);
   });
 
   it('GET /resumes/guest/analysis/:jobId returns job state and 404 when missing', async () => {
@@ -466,11 +478,11 @@ describe('AnalyzerService guest analysis', () => {
     redis = createFakeRedisClient();
     generateJson = jest.fn();
 
-    const queue = { client: Promise.resolve(redis) } as unknown as Queue<IAnalyzerJobData>;
+    const queue = asStub<Queue<IAnalyzerJobData>>({ client: Promise.resolve(redis) });
     store = new GuestAnalysisStore(queue);
 
     processor = new AnalyzerService(
-      { generateJson } as unknown as AiService,
+      asStub<AiService>({ generateJson }),
       {} as PrismaService,
       {} as AiQuotaService,
       store,
@@ -509,7 +521,7 @@ describe('AnalyzerService guest analysis', () => {
       },
     });
 
-    const job = {
+    const job = asStub<Job<IGuestResumeAnalyzerJobData>>({
       name: GUEST_RESUME_ANALYZER_JOB_NAME,
       data: {
         type: GUEST_RESUME_ANALYZER_JOB_NAME,
@@ -519,7 +531,7 @@ describe('AnalyzerService guest analysis', () => {
       },
       opts: { attempts: 2 },
       attemptsMade: 1,
-    } as unknown as Job<IGuestResumeAnalyzerJobData>;
+    });
 
     await processor.process(job);
 
@@ -541,7 +553,7 @@ describe('AnalyzerService guest analysis', () => {
       analysisError: null,
     });
 
-    const job = {
+    const job = asStub<Job<IGuestResumeAnalyzerJobData>>({
       name: GUEST_RESUME_ANALYZER_JOB_NAME,
       data: {
         type: GUEST_RESUME_ANALYZER_JOB_NAME,
@@ -551,7 +563,7 @@ describe('AnalyzerService guest analysis', () => {
       },
       opts: { attempts: 2 },
       attemptsMade: 1,
-    } as unknown as Job<IGuestResumeAnalyzerJobData>;
+    });
 
     const fatalError = new UnrecoverableError('Provider down');
     fatalError.cause = new AiFatalError('Credits exhausted', 'credits');

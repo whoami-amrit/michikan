@@ -14,7 +14,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { Plan, ResumeAnalysisError, ResumeAnalysisStatus } from 'db';
 import { isHTTPError } from 'ky';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   IAiUsageResponse,
@@ -63,23 +63,22 @@ import { ResumeForm } from './form';
 
 const ANALYSIS_POLL_INTERVAL_MS = 3000;
 const AI_USAGE_KEY = '/users/me/ai-usage';
-const FREE_RUN_LIMIT_FALLBACK = 10;
 
 const isAnalysisInProgress = (resume?: IGetResumeResponse) =>
   resume?.analysisStatus === ResumeAnalysisStatus.QUEUED ||
   resume?.analysisStatus === ResumeAnalysisStatus.GENERATING;
 
-const getQuotaMessage = (resetsAt: string | null, limit = FREE_RUN_LIMIT_FALLBACK) =>
-  resetsAt
-    ? `Limit reached. Resets at ${new Date(resetsAt).toLocaleString()}.`
-    : `You've used your ${limit} free AI runs. Upgrade to Pro for 100 daily runs.`;
+const getQuotaMessage = (resetsAt?: string, plan?: Plan) => {
+  const upgradeSuffix = plan === Plan.PRO ? '' : ' Upgrade to Pro for 100 daily runs.';
+  return resetsAt
+    ? `Daily limit reached. Resets at ${new Date(resetsAt).toLocaleString()}.${upgradeSuffix}`
+    : `Daily limit reached.${upgradeSuffix}`;
+};
 
 const getUsageLabel = (usage: IAiUsageResponse) => {
   const left = Math.max(usage.limit - usage.used, 0);
 
-  return usage.window === 'lifetime'
-    ? `${left} of ${usage.limit} free runs left`
-    : `${left} / ${usage.limit} left today`;
+  return `${left} / ${usage.limit} left today`;
 };
 
 function DownloadButton({
@@ -161,7 +160,7 @@ function QuotaExceededMessage() {
     return <span>You have reached your analysis limit.</span>;
   }
 
-  return <span>{getQuotaMessage(usage.resetsAt, usage.limit)}</span>;
+  return <span>{getQuotaMessage(usage.resetsAt, usage.plan)}</span>;
 }
 
 function useResumeAnalysis({
@@ -201,7 +200,7 @@ function useResumeAnalysis({
         toast.add({
           type: 'error',
           title: 'Limit reached',
-          description: getQuotaMessage(latestUsage?.resetsAt ?? null, latestUsage?.limit),
+          description: getQuotaMessage(latestUsage?.resetsAt, latestUsage?.plan),
         });
         return;
       }
@@ -307,6 +306,7 @@ function SummarySection({
   autoAnalyse,
   freeUsageLabel,
   hasRemainingQuota,
+  canUpgrade,
   isSubmitting,
   inProgress,
   onAnalyse,
@@ -316,6 +316,7 @@ function SummarySection({
   autoAnalyse: boolean;
   freeUsageLabel?: string;
   hasRemainingQuota: boolean;
+  canUpgrade: boolean;
   isSubmitting: boolean;
   inProgress: boolean;
   onAnalyse: () => void;
@@ -391,7 +392,7 @@ function SummarySection({
                 )}
                 Try again
               </Button>
-            ) : (
+            ) : canUpgrade ? (
               <Button
                 type="button"
                 disabled={isStartingCheckout}
@@ -404,7 +405,7 @@ function SummarySection({
                 )}
                 Upgrade to Pro
               </Button>
-            )}
+            ) : null}
             {freeUsageLabel && (
               <span className="text-xs text-muted-foreground tabular-nums">{freeUsageLabel}</span>
             )}
@@ -575,6 +576,10 @@ export function ResumeDetailPage() {
   const freeUsageLabel = usage?.plan === Plan.FREE ? getUsageLabel(usage) : undefined;
   const hasRemainingQuota = usage ? usage.used < usage.limit : false;
   const isNotFound = isHTTPError(error) && error.response.status === HttpStatus.NOT_FOUND;
+  const parsedDetailJson = useMemo(
+    () => (detail ? ResumeJsonSchema.parse(detail.json) : undefined),
+    [detail],
+  );
 
   const handlePreview = async () => {
     const isDirty = formHandleRef.current?.isDirty() ?? false;
@@ -603,7 +608,7 @@ export function ResumeDetailPage() {
       return;
     }
 
-    if (!detail) {
+    if (!detail || !parsedDetailJson) {
       return;
     }
 
@@ -612,7 +617,7 @@ export function ResumeDetailPage() {
       resumeId: id!,
       scope: `resume:${id!}`,
       resumeName: detail.name,
-      json: ResumeJsonSchema.parse(detail.json),
+      json: parsedDetailJson,
     });
   };
 
@@ -665,7 +670,7 @@ export function ResumeDetailPage() {
 
       {!error && isLoading && <ResumeDetailSkeleton />}
 
-      {!error && !isLoading && detail && (
+      {!error && !isLoading && detail && parsedDetailJson && (
         <div className="flex w-full max-w-2xl grow flex-col px-6 lg:px-0">
           <Tabs
             className="grow gap-6"
@@ -708,7 +713,7 @@ export function ResumeDetailPage() {
                 <DownloadButton
                   id={id!}
                   resumeName={detail.name}
-                  resumeJson={ResumeJsonSchema.parse(detail.json)}
+                  resumeJson={parsedDetailJson}
                   isDirty={() => formHandleRef.current?.isDirty() ?? false}
                 />
               </div>
@@ -720,6 +725,7 @@ export function ResumeDetailPage() {
                 autoAnalyse={autoAnalyse}
                 freeUsageLabel={freeUsageLabel}
                 hasRemainingQuota={hasRemainingQuota}
+                canUpgrade={usage?.plan !== Plan.PRO}
                 isSubmitting={isSubmitting}
                 inProgress={inProgress}
                 onAnalyse={() => void analyse()}
@@ -732,7 +738,7 @@ export function ResumeDetailPage() {
             <TabsContent value="edit" keepMounted className="flex flex-col">
               <ResumeForm
                 type="edit"
-                data={{ name: detail.name, json: ResumeJsonSchema.parse(detail.json) }}
+                data={{ name: detail.name, json: parsedDetailJson }}
                 id={id!}
                 jumpTo={jumpTo}
                 formHandleRef={formHandleRef}

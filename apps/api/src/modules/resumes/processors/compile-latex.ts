@@ -9,24 +9,43 @@ import { getResumeTex } from './template';
 const TEX_FILE_NAME = 'resume.tex';
 const PDF_FILE_NAME = 'resume.pdf';
 const PDFLATEX_TIMEOUT_MS = 30_000;
+const PDFLATEX_FORCE_KILL_DELAY_MS = 5_000;
 
 function runPdfLatex(workDir: string): Promise<void> {
   return new Promise((resolve, reject) => {
     let timedOut = false;
+    let forceKillTimer: ReturnType<typeof setTimeout> | null = null;
 
     const child = spawn(
       'pdflatex',
-      ['-interaction=nonstopmode', `-output-directory=${workDir}`, TEX_FILE_NAME],
-      { cwd: workDir },
+      [
+        '-no-shell-escape',
+        '-interaction=nonstopmode',
+        `-output-directory=${workDir}`,
+        TEX_FILE_NAME,
+      ],
+      { cwd: workDir, stdio: 'ignore' },
     );
+
+    const clearTimers = () => {
+      clearTimeout(timer);
+      if (forceKillTimer) {
+        clearTimeout(forceKillTimer);
+        forceKillTimer = null;
+      }
+    };
 
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      child.kill('SIGTERM');
+      forceKillTimer = setTimeout(() => {
+        child.kill('SIGKILL');
+      }, PDFLATEX_FORCE_KILL_DELAY_MS);
+      forceKillTimer.unref();
     }, PDFLATEX_TIMEOUT_MS);
 
     child.on('close', (code) => {
-      clearTimeout(timer);
+      clearTimers();
 
       if (timedOut) {
         reject(new Error('PDF render timed out'));
@@ -41,7 +60,7 @@ function runPdfLatex(workDir: string): Promise<void> {
     });
 
     child.on('error', (err) => {
-      clearTimeout(timer);
+      clearTimers();
       reject(err);
     });
   });

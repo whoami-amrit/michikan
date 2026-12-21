@@ -48,15 +48,13 @@ function makeValidResumeJson(): IResumeJson {
 
 describe('ResumeController PDF preview & worker endpoints', () => {
   let app: INestApplication<App>;
-  let renderPreviewPdf: jest.Mock;
-  let renderGuestPdf: jest.Mock;
+  let renderEphemeralPdf: jest.Mock;
   let getRenderedPdfBuffer: jest.Mock;
   let getRenderStatus: jest.Mock;
   let getById: jest.Mock;
 
   beforeEach(async () => {
-    renderPreviewPdf = jest.fn();
-    renderGuestPdf = jest.fn();
+    renderEphemeralPdf = jest.fn();
     getRenderedPdfBuffer = jest.fn();
     getRenderStatus = jest.fn();
     getById = jest.fn();
@@ -67,8 +65,7 @@ describe('ResumeController PDF preview & worker endpoints', () => {
         {
           provide: ResumeService,
           useValue: {
-            renderPreviewPdf,
-            renderGuestPdf,
+            renderEphemeralPdf,
             getRenderedPdfBuffer,
             getRenderStatus,
             get: getById,
@@ -95,14 +92,14 @@ describe('ResumeController PDF preview & worker endpoints', () => {
   it('POST /resumes/preview returns 200 inline PDF stream and skips :id routes', async () => {
     const json = makeValidResumeJson();
     const pdfBytes = Buffer.from('%PDF-1.4\npreview');
-    renderPreviewPdf.mockResolvedValueOnce(pdfBytes);
+    renderEphemeralPdf.mockResolvedValueOnce(pdfBytes);
 
     const res = await request(app.getHttpServer())
       .post('/resumes/preview')
       .send({ json })
       .expect(200);
 
-    expect(renderPreviewPdf).toHaveBeenCalledTimes(1);
+    expect(renderEphemeralPdf).toHaveBeenCalledTimes(1);
     expect(res.headers['content-type']).toContain('application/pdf');
     expect(res.headers['content-disposition']).toBe('inline; filename="resume.pdf"');
     expect(Buffer.from(res.body as Buffer)).toEqual(pdfBytes);
@@ -114,16 +111,20 @@ describe('ResumeController PDF preview & worker endpoints', () => {
       .send({ json: { personalInfo: { name: 'Incomplete' } } })
       .expect(400);
 
-    expect(renderPreviewPdf).not.toHaveBeenCalled();
+    expect(renderEphemeralPdf).not.toHaveBeenCalled();
   });
 
   it('POST /resumes/preview propagates 504 GatewayTimeoutException from service', async () => {
     const json = makeValidResumeJson();
-    renderPreviewPdf.mockRejectedValueOnce(
+    renderEphemeralPdf.mockRejectedValueOnce(
       new GatewayTimeoutException('Resume rendering timed out. Please try again.'),
     );
 
-    await request(app.getHttpServer()).post('/resumes/preview').send({ json }).expect(504);
+    const res = await request(app.getHttpServer())
+      .post('/resumes/preview')
+      .send({ json })
+      .expect(504);
+    expect(res.status).toBe(504);
   });
 
   it('POST /resumes/guest/render is marked @Public() and returns 200 inline PDF', async () => {
@@ -138,25 +139,24 @@ describe('ResumeController PDF preview & worker endpoints', () => {
     );
     const guestHandler = guestDescriptor?.value as ((...args: never[]) => unknown) | undefined;
     const previewHandler = previewDescriptor?.value as ((...args: never[]) => unknown) | undefined;
-    if (!guestHandler || !previewHandler) {
-      throw new Error('Expected controller handlers to be defined');
-    }
+    expect(typeof guestHandler).toBe('function');
+    expect(typeof previewHandler).toBe('function');
 
-    const isGuestPublic = reflector.get<boolean>(PUBLIC_ACCESS_TAG, guestHandler);
-    const isPreviewPublic = reflector.get<boolean>(PUBLIC_ACCESS_TAG, previewHandler);
+    const isGuestPublic = reflector.get<boolean>(PUBLIC_ACCESS_TAG, guestHandler!);
+    const isPreviewPublic = reflector.get<boolean>(PUBLIC_ACCESS_TAG, previewHandler!);
     expect(isGuestPublic).toBe(true);
     expect(isPreviewPublic).toBeUndefined();
 
     const json = makeValidResumeJson();
     const pdfBytes = Buffer.from('%PDF-1.4\nguest');
-    renderGuestPdf.mockResolvedValueOnce(pdfBytes);
+    renderEphemeralPdf.mockResolvedValueOnce(pdfBytes);
 
     const res = await request(app.getHttpServer())
       .post('/resumes/guest/render')
       .send({ json })
       .expect(200);
 
-    expect(renderGuestPdf).toHaveBeenCalledTimes(1);
+    expect(renderEphemeralPdf).toHaveBeenCalledTimes(1);
     expect(res.headers['content-type']).toContain('application/pdf');
     expect(res.headers['content-disposition']).toBe('inline; filename="resume.pdf"');
     expect(Buffer.from(res.body as Buffer)).toEqual(pdfBytes);
@@ -196,12 +196,18 @@ describe('ResumeController PDF preview & worker endpoints', () => {
 
   it('GET /resumes/worker/:id/pdf returns 404 and 409 when service throws NotFound or Conflict', async () => {
     getRenderedPdfBuffer.mockRejectedValueOnce(new NotFoundException('Render job not found'));
-    await request(app.getHttpServer()).get('/resumes/worker/44/pdf').expect(404);
+    const notFoundRes = await request(app.getHttpServer())
+      .get('/resumes/worker/44/pdf')
+      .expect(404);
+    expect(notFoundRes.status).toBe(404);
 
     getRenderedPdfBuffer.mockRejectedValueOnce(
       new ConflictException('Rendered PDF is not ready yet'),
     );
-    await request(app.getHttpServer()).get('/resumes/worker/44/pdf').expect(409);
+    const conflictRes = await request(app.getHttpServer())
+      .get('/resumes/worker/44/pdf')
+      .expect(409);
+    expect(conflictRes.status).toBe(409);
   });
 
   it('GET /resumes/worker/:id routes to getRenderStatus rather than :id', async () => {

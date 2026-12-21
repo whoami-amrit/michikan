@@ -24,6 +24,7 @@ import { S3Service } from '@/infra/storage/s3.service';
 
 import type { IExtractResumeJobData } from './extraction/types';
 import { validateAndDetectResumeFile } from './extraction/validate-resume-file';
+import { runBestEffortCompensation } from './guest-job-store.service';
 import { ResumeService } from './resumes.service';
 
 const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -232,31 +233,20 @@ export class ResumeDraftsService {
     uploaded: boolean,
     draftCreated: boolean,
   ): Promise<void> {
-    await this.runBestEffortCompensation('settle failed AiRun', () =>
+    await runBestEffortCompensation(this.logger, 'extraction', 'settle failed AiRun', () =>
       this.aiQuotaService.settleFailed(aiRunId),
     );
     if (uploaded) {
-      await this.runBestEffortCompensation('delete temp S3 object', () =>
+      await runBestEffortCompensation(this.logger, 'extraction', 'delete temp S3 object', () =>
         this.s3Service.deleteObject(s3Key),
       );
     }
     if (draftCreated) {
-      await this.runBestEffortCompensation('delete orphaned ResumeDraft', () =>
-        this.prisma.resumeDraft.deleteMany({ where: { id: draftId, userId } }),
-      );
-    }
-  }
-
-  private async runBestEffortCompensation(
-    action: string,
-    task: () => Promise<unknown>,
-  ): Promise<void> {
-    try {
-      await task();
-    } catch (error) {
-      this.logger.warn(
-        `Failed to ${action} during extraction rollback`,
-        error instanceof Error ? error.stack : undefined,
+      await runBestEffortCompensation(
+        this.logger,
+        'extraction',
+        'delete orphaned ResumeDraft',
+        () => this.prisma.resumeDraft.deleteMany({ where: { id: draftId, userId } }),
       );
     }
   }

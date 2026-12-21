@@ -38,6 +38,7 @@ export {
   ALLOWED_RESUME_MIME_TYPES,
   CreateResumeDraftSchema,
   CreateResumeSchema,
+  DAILY_RESUME_UPLOAD_LIMIT,
   DRAFT_TTL_DAYS,
   DRAFT_TTL_MS,
   DraftEducationEntrySchema,

@@ -15,6 +15,7 @@ import {
   crc32,
   createE2EHarness,
   CreateResumeDraftSchema,
+  DAILY_RESUME_UPLOAD_LIMIT,
   disguisedTextAsPdf,
   docxMissingDocumentXml,
   DRAFT_TTL_MS,
@@ -27,7 +28,6 @@ import {
   expectPassesCreateResumeSchema,
   expectProblemDetails,
   expectPublishedResume,
-  FREE_RUN_LIMIT,
   type IE2EHarness,
   loadE2EConfig,
   loadRealSampleResumes,
@@ -348,7 +348,7 @@ describe('E2E-M1 Config, Fixtures & Dual-Mode Harness Smoke Suite', () => {
       expect(published.id).toBeGreaterThan(0);
     });
 
-    it('rejects invalid/oversize/corrupt/zip-bomb uploads fail-fast with zero quota consumed and enforces 402 quota', async () => {
+    it('rejects invalid/oversize/corrupt/zip-bomb uploads fail-fast with zero quota consumed and enforces 429 daily upload limit', async () => {
       const h = getHarness();
       const session = await h.createSession();
 
@@ -397,13 +397,13 @@ describe('E2E-M1 Config, Fixtures & Dual-Mode Harness Smoke Suite', () => {
       const usageAfterInvalid = expectAiUsageResponse(await h.getAiUsage(session));
       expect(usageAfterInvalid.used).toBe(0);
 
-      h.contractControls?.setQuotaUsed(session.userId, FREE_RUN_LIMIT);
+      h.contractControls?.setQuotaUsed(session.userId, DAILY_RESUME_UPLOAD_LIMIT);
       const quotaExhaustedRes = await h.extractDraft(session, {
         buffer: validSinglePagePdf(),
         filename: 'valid.pdf',
         contentType: 'application/pdf',
       });
-      expectProblemDetails(quotaExhaustedRes, 402, /AI feature use limit reached/);
+      expectProblemDetails(quotaExhaustedRes, 429, /Daily resume upload limit reached/);
     });
 
     it('enforces cross-user isolation and 30-day TTL expiration', async () => {

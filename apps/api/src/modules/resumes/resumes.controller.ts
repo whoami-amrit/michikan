@@ -86,7 +86,7 @@ function getClientIp(request: Request): string {
     return request.ip.trim();
   }
 
-  if (request.socket?.remoteAddress && request.socket.remoteAddress.trim().length > 0) {
+  if (request.socket.remoteAddress && request.socket.remoteAddress.trim().length > 0) {
     return request.socket.remoteAddress.trim();
   }
 
@@ -106,7 +106,7 @@ export class ResumeController {
   @Post('preview')
   @HttpCode(HttpStatus.OK)
   async renderPreviewResume(@Body() body: RenderResumeJsonDto): Promise<StreamableFile> {
-    const pdfBuffer = await this.resumeService.renderPreviewPdf(body.json);
+    const pdfBuffer = await this.resumeService.renderEphemeralPdf(body.json);
     return new StreamableFile(pdfBuffer, {
       type: 'application/pdf',
       disposition: 'inline; filename="resume.pdf"',
@@ -117,7 +117,7 @@ export class ResumeController {
   @Post('guest/render')
   @HttpCode(HttpStatus.OK)
   async renderGuestResume(@Body() body: RenderResumeJsonDto): Promise<StreamableFile> {
-    const pdfBuffer = await this.resumeService.renderGuestPdf(body.json);
+    const pdfBuffer = await this.resumeService.renderEphemeralPdf(body.json);
     return new StreamableFile(pdfBuffer, {
       type: 'application/pdf',
       disposition: 'inline; filename="resume.pdf"',

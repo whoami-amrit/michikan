@@ -1,58 +1,40 @@
-import type { ICreateResumeDtoInput } from 'shared';
+import { DraftResumeJsonSchema, type ICreateResumeDtoInput } from 'shared';
 
 import { mergeDraftWithBlankDefaults } from '@/lib/resume-form';
+import { readLocalStorageJson, removeLocalStorageItem, writeLocalStorageJson } from '@/lib/utils';
 
 const GUEST_RESUME_STORAGE_KEY = 'michikan-guest-resume';
 
 export function saveGuestResume(draft: ICreateResumeDtoInput): void {
-  try {
-    localStorage.setItem(
-      GUEST_RESUME_STORAGE_KEY,
-      JSON.stringify({
-        name: draft.name,
-        json: draft.json,
-      }),
-    );
-  } catch {
-    return;
-  }
+  writeLocalStorageJson(GUEST_RESUME_STORAGE_KEY, {
+    name: draft.name,
+    json: draft.json,
+  });
 }
 
 export function loadGuestResume(): ICreateResumeDtoInput | null {
-  try {
-    const raw = localStorage.getItem(GUEST_RESUME_STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    // FIXME: why not use resume json schema to validate here?
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      Array.isArray(parsed) ||
-      !('json' in parsed) ||
-      typeof parsed.json !== 'object' ||
-      parsed.json === null ||
-      Array.isArray(parsed.json)
-    ) {
-      return null;
-    }
-
-    const name = 'name' in parsed && typeof parsed.name === 'string' ? parsed.name : undefined;
-
-    return mergeDraftWithBlankDefaults(name, parsed.json);
-  } catch {
+  const parsed = readLocalStorageJson(GUEST_RESUME_STORAGE_KEY);
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    Array.isArray(parsed) ||
+    !('json' in parsed)
+  ) {
     return null;
   }
+
+  const validatedJson = DraftResumeJsonSchema.safeParse(parsed.json);
+  if (!validatedJson.success) {
+    return null;
+  }
+
+  const name = 'name' in parsed && typeof parsed.name === 'string' ? parsed.name : undefined;
+
+  return mergeDraftWithBlankDefaults(name, validatedJson.data);
 }
 
 export function clearGuestResume(): void {
-  try {
-    localStorage.removeItem(GUEST_RESUME_STORAGE_KEY);
-  } catch {
-    return;
-  }
+  removeLocalStorageItem(GUEST_RESUME_STORAGE_KEY);
 }
 
 export function hasGuestResume(): boolean {

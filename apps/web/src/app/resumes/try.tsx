@@ -1,50 +1,26 @@
 import {
   AiSearchLinesIcon,
   AlertCircleIcon,
-  BotOffIcon,
   Download01Icon,
   Edit03Icon,
   FileUploadIcon,
-  RefreshIcon,
   SaveIcon,
-  SparklesIcon,
-  TriangleAlertIcon,
   ViewIcon,
 } from '@hugeicons/core-free-icons';
-import {
-  ResumeAnalysisError,
-  ResumeAnalysisStatus,
-  ResumeExtractionError,
-  ResumeExtractionStatus,
-} from 'db';
-import ky, { isHTTPError } from 'ky';
+import { ResumeExtractionStatus } from 'db';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type {
   ICreateResumeDto,
   ICreateResumeDtoInput,
-  IExtractionWarning,
-  IGuestAnalysisConfigResponse,
-  IGuestAnalysisResponse,
   IGuestExtractResumeResponse,
-  IProblemDetails,
-  IResumeJson,
   IUnclassifiedBlock,
 } from 'shared';
 
 import MichikanIcon from '@/assets/michikan-icon.svg?react';
 import { ResumePreviewSheet } from '@/components/resume-preview-sheet';
-import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -55,11 +31,11 @@ import { useMainContext } from '@/lib/contexts/main/hook';
 import { getSampleGuestResume, saveGuestResume } from '@/lib/guest-resume';
 import {
   ACCEPTED_RESUME_INPUT,
+  getExtractionErrorMessage,
   type IResumeFormHandle,
   mergeDraftWithBlankDefaults,
   normalizeDraftName,
   normalizeFormJsonToDraftJson,
-  validateResumeUploadFile,
 } from '@/lib/resume-form';
 import type { IResumeJumpTarget } from '@/lib/resume-lint';
 import {
@@ -69,43 +45,31 @@ import {
   setCachedResumePdfBlob,
   triggerPdfBlobDownload,
 } from '@/lib/resume-pdf';
-import { API_PREFIX, cn, getErrorToastContent } from '@/lib/utils';
+import { cn, getErrorToastContent } from '@/lib/utils';
 
-import { AnalysisReport } from './analysis-report';
 import { ExtractionWarningsBanner } from './extraction-warnings-banner';
 import { ResumeForm } from './form';
-import { GuestAnalysisReport } from './guest-analysis-report';
 import { GuestImportSheet } from './guest-import-sheet';
+import { TryAnalysisPanel } from './try/try-analysis-panel';
+import { useGuestAnalysis } from './try/use-guest-analysis';
+import { useGuestExtraction } from './try/use-guest-extraction';
 import { UnmappedContentSheet } from './unmapped-content-sheet';
 
-const GUEST_EXTRACTION_POLL_INTERVAL_MS = 1500;
-const GUEST_ANALYSIS_POLL_INTERVAL_MS = 2000;
-const MAX_TIMEOUT_MS = 2_147_483_647;
-
-const isConfigCurrentlyUngated = (config: IGuestAnalysisConfigResponse | null): boolean => {
-  if (!config?.enabled) {
-    return false;
-  }
-
-  if (!config.ungatedUntil) {
+const isAllowedThemeOrigin = (origin: string): boolean => {
+  if (origin === window.location.origin) {
     return true;
   }
 
-  const untilMs = Date.parse(config.ungatedUntil);
-  return !Number.isNaN(untilMs) && Date.now() < untilMs;
-};
-
-const getExtractionErrorMessage = (errorCode: ResumeExtractionError | null): string => {
-  switch (errorCode) {
-    case ResumeExtractionError.QUOTA_EXCEEDED:
-      return 'You have reached the guest import limit. Create a free account for 10 free AI runs or continue editing manually.';
-    case ResumeExtractionError.INVALID_FILE:
-      return 'We could not process this file. Please upload a valid PDF (up to 5 pages), DOCX, PNG, or JPEG file under 10 MB.';
-    case ResumeExtractionError.PROVIDER_UNAVAILABLE:
-      return 'Our extraction service is temporarily unavailable. Try uploading again or continue editing manually.';
-    case ResumeExtractionError.INTERNAL:
-    default:
-      return 'Something went wrong while extracting your resume. Try uploading a different file or continue editing manually.';
+  try {
+    const { hostname } = new URL(origin);
+    return (
+      hostname === 'michikan.dev' ||
+      hostname.endsWith('.michikan.dev') ||
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1'
+    );
+  } catch {
+    return false;
   }
 };
 
@@ -127,14 +91,8 @@ function EditableResumeTitle({
     }
   }, [isEditing]);
 
-  const startEditing = () => {
-    setDraft(title);
-    setIsEditing(true);
-  };
-
   const commitEdit = () => {
-    const next = normalizeDraftName(draft);
-    onTitleChange(next);
+    onTitleChange(normalizeDraftName(draft));
     setIsEditing(false);
   };
 
@@ -165,7 +123,10 @@ function EditableResumeTitle({
       type="button"
       variant="ghost"
       size="sm"
-      onClick={startEditing}
+      onClick={() => {
+        setDraft(title);
+        setIsEditing(true);
+      }}
       className="h-8 max-w-48 gap-2 px-2 font-medium sm:max-w-72"
     >
       <span className="truncate">{title}</span>
@@ -174,14 +135,6 @@ function EditableResumeTitle({
         data-icon="inline-end"
         className="size-3.5 shrink-0 text-muted-foreground"
       />
-    </Button>
-  );
-}
-
-function ResetButton({ onReset }: { onReset: () => void }) {
-  return (
-    <Button type="button" variant="secondary" onClick={onReset}>
-      Reset
     </Button>
   );
 }
@@ -225,43 +178,58 @@ export function TryResumePage() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isImportSheetOpen, setIsImportSheetOpen] = useState(false);
-  const [extractionJob, setExtractionJob] = useState<IGuestExtractResumeResponse | null>(null);
-  const [structuringJobId, setStructuringJobId] = useState<string | null>(null);
-  const [isReuploading, setIsReuploading] = useState(false);
-  const [warnings, setWarnings] = useState<IExtractionWarning[]>([]);
-  const [unclassified, setUnclassified] = useState<IUnclassifiedBlock[]>([]);
-  const [isUnmappedSheetOpen, setIsUnmappedSheetOpen] = useState(false);
-  const [autoValidateImported, setAutoValidateImported] = useState(false);
-  const [guestAnalysisConfig, setGuestAnalysisConfig] =
-    useState<IGuestAnalysisConfigResponse | null>(null);
-  const [analysisJob, setAnalysisJob] = useState<IGuestAnalysisResponse | null>(null);
-  const [analysedJsonKey, setAnalysedJsonKey] = useState<string | null>(null);
-  const [isStartingAnalysis, setIsStartingAnalysis] = useState(false);
-  const [analysisRateLimitMessage, setAnalysisRateLimitMessage] = useState<string | null>(null);
-
-  const {
-    isOpen: isPreviewOpen,
-    isLoading: isPreviewLoading,
-    error: previewError,
-    pdfBlob: previewPdfBlob,
-    resumeName: previewResumeName,
-    isUnsavedPreview,
-    openPreview,
-    retry: retryPreview,
-    onOpenChange: handlePreviewOpenChange,
-  } = useResumePreview();
 
   const formHandleRef = useRef<IResumeFormHandle | null>(null);
-  const reuploadInputRef = useRef<HTMLInputElement>(null);
   const latestValuesRef = useRef<ICreateResumeDtoInput>(latestValues);
   const latestNameRef = useRef(name);
   const tabScrollYRef = useRef<Record<string, number>>({});
   const shouldRestoreScrollRef = useRef(false);
-  const guestAnalysisConfigRef = useRef<IGuestAnalysisConfigResponse | null>(null);
-  const guestAnalysisConfigPromiseRef = useRef<Promise<IGuestAnalysisConfigResponse> | null>(null);
-  const analysisRequestSeqRef = useRef(0);
-  const analysisJobRef = useRef<IGuestAnalysisResponse | null>(null);
-  const analysedJsonKeyRef = useRef<string | null>(null);
+
+  const preview = useResumePreview();
+  const { openPreview } = preview;
+  const analysis = useGuestAnalysis(latestValues.json);
+  const { resetAnalysis, startGuestAiAnalysis } = analysis;
+
+  const handleExtracted = useCallback(
+    (next: IGuestExtractResumeResponse) => {
+      const normalized = mergeDraftWithBlankDefaults(next.name, next.json);
+      latestNameRef.current = normalized.name;
+      latestValuesRef.current = normalized;
+      setName(normalized.name);
+      setInitialValues(normalized);
+      setLatestValues(normalized);
+      setHydrationKey((prev) => prev + 1);
+      setJumpTo(undefined);
+      setStage('editor');
+      setActiveTab('analysis');
+      resetAnalysis();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [resetAnalysis],
+  );
+
+  const {
+    extractionJob,
+    structuringJobId,
+    isReuploading,
+    isExtracting,
+    isExtractionFailed,
+    warnings,
+    unclassified,
+    isUnmappedSheetOpen,
+    setIsUnmappedSheetOpen,
+    autoValidateImported,
+    reuploadInputRef,
+    handleExtractionStarted,
+    handleReuploadFile,
+    resetExtraction,
+    clearExtractionJob,
+    dismissWarnings,
+    dismissUnclassifiedBlock,
+  } = useGuestExtraction({
+    onExtracted: handleExtracted,
+    onExtractionStarted: resetAnalysis,
+  });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -272,6 +240,7 @@ export function TryResumePage() {
 
     const handleMessage = (event: MessageEvent<unknown>) => {
       if (
+        !isAllowedThemeOrigin(event.origin) ||
         typeof event.data !== 'object' ||
         event.data === null ||
         !('type' in event.data) ||
@@ -309,278 +278,6 @@ export function TryResumePage() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const extractionJobId = extractionJob?.jobId;
-  const extractionJobStatus = extractionJob?.status;
-
-  useEffect(() => {
-    if (extractionJobStatus !== ResumeExtractionStatus.PROCESSING || !extractionJobId) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      setStructuringJobId(extractionJobId);
-    }, 4000);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [extractionJobId, extractionJobStatus]);
-
-  useEffect(() => {
-    if (
-      !extractionJobId ||
-      (extractionJobStatus !== ResumeExtractionStatus.QUEUED &&
-        extractionJobStatus !== ResumeExtractionStatus.PROCESSING)
-    ) {
-      return;
-    }
-
-    const jobId = extractionJobId;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let cancelled = false;
-
-    const poll = async () => {
-      try {
-        const next = await ky
-          .get(`${API_PREFIX}/resumes/guest/extract/${jobId}`, {
-            signal: controller.signal,
-          })
-          .json<IGuestExtractResumeResponse>();
-
-        if (cancelled) {
-          return;
-        }
-
-        if (next.status === ResumeExtractionStatus.DONE) {
-          const normalized = mergeDraftWithBlankDefaults(next.name, next.json);
-          latestNameRef.current = normalized.name;
-          latestValuesRef.current = normalized;
-          setName(normalized.name);
-          setInitialValues(normalized);
-          setLatestValues(normalized);
-          setHydrationKey((prev) => prev + 1);
-          setWarnings(next.warnings ?? []);
-          setUnclassified(next.unclassified ?? []);
-          setAutoValidateImported(true);
-          setJumpTo(undefined);
-          setStage('editor');
-          setActiveTab('analysis');
-          setExtractionJob(null);
-          setStructuringJobId(null);
-          analysisRequestSeqRef.current += 1;
-          analysisJobRef.current = null;
-          analysedJsonKeyRef.current = null;
-          setAnalysisJob(null);
-          setAnalysedJsonKey(null);
-          setIsStartingAnalysis(false);
-          setAnalysisRateLimitMessage(null);
-          window.scrollTo({ top: 0, behavior: 'instant' });
-          toast.add({
-            type: 'success',
-            title: 'Resume imported',
-            description: 'Review your extracted fields and run Analysis when ready.',
-          });
-          return;
-        }
-
-        if (next.status === ResumeExtractionStatus.FAILED) {
-          setExtractionJob(next);
-          return;
-        }
-
-        setExtractionJob(next);
-        timer = setTimeout(() => {
-          void poll();
-        }, GUEST_EXTRACTION_POLL_INTERVAL_MS);
-      } catch (error) {
-        if (cancelled || controller.signal.aborted) {
-          return;
-        }
-
-        setExtractionJob((prev) =>
-          prev?.jobId === jobId
-            ? {
-                ...prev,
-                status: ResumeExtractionStatus.FAILED,
-                extractionError: ResumeExtractionError.INTERNAL,
-              }
-            : prev,
-        );
-        toast.add({
-          type: 'error',
-          ...getErrorToastContent(error),
-        });
-      }
-    };
-
-    timer = setTimeout(() => {
-      void poll();
-    }, GUEST_EXTRACTION_POLL_INTERVAL_MS);
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
-  }, [extractionJobId, extractionJobStatus]);
-
-  useEffect(() => {
-    let active = true;
-
-    const loadConfig = async (): Promise<IGuestAnalysisConfigResponse> => {
-      try {
-        return await ky
-          .get(`${API_PREFIX}/resumes/guest/analysis/config`)
-          .json<IGuestAnalysisConfigResponse>();
-      } catch {
-        return { enabled: false, ungatedUntil: null };
-      }
-    };
-
-    const promise = loadConfig();
-    guestAnalysisConfigPromiseRef.current = promise;
-
-    void promise.then((config) => {
-      if (!active) {
-        return;
-      }
-
-      guestAnalysisConfigRef.current = config;
-      setGuestAnalysisConfig(config);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const ungatedUntil = guestAnalysisConfig?.enabled ? guestAnalysisConfig.ungatedUntil : null;
-
-  useEffect(() => {
-    if (!ungatedUntil) {
-      return;
-    }
-
-    const untilMs = Date.parse(ungatedUntil);
-    if (Number.isNaN(untilMs)) {
-      return;
-    }
-
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const scheduleCheck = () => {
-      const remainingMs = untilMs - Date.now();
-      if (remainingMs <= 0) {
-        const expiredConfig: IGuestAnalysisConfigResponse = {
-          enabled: false,
-          ungatedUntil,
-        };
-        guestAnalysisConfigRef.current = expiredConfig;
-        setGuestAnalysisConfig(expiredConfig);
-        analysisRequestSeqRef.current += 1;
-        analysisJobRef.current = null;
-        analysedJsonKeyRef.current = null;
-        setAnalysisJob(null);
-        setAnalysedJsonKey(null);
-        setIsStartingAnalysis(false);
-        setAnalysisRateLimitMessage(null);
-        return;
-      }
-
-      timer = setTimeout(scheduleCheck, Math.min(remainingMs, MAX_TIMEOUT_MS));
-    };
-
-    scheduleCheck();
-
-    return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
-  }, [ungatedUntil]);
-
-  const analysisJobId = analysisJob?.jobId;
-  const analysisJobStatus = analysisJob?.status;
-
-  useEffect(() => {
-    if (
-      !analysisJobId ||
-      (analysisJobStatus !== ResumeAnalysisStatus.QUEUED &&
-        analysisJobStatus !== ResumeAnalysisStatus.GENERATING)
-    ) {
-      return;
-    }
-
-    const jobId = analysisJobId;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let cancelled = false;
-
-    const poll = async () => {
-      try {
-        const next = await ky
-          .get(`${API_PREFIX}/resumes/guest/analysis/${jobId}`, {
-            signal: controller.signal,
-          })
-          .json<IGuestAnalysisResponse>();
-
-        if (cancelled) {
-          return;
-        }
-
-        analysisJobRef.current = next;
-        setAnalysisJob(next);
-
-        if (
-          next.status === ResumeAnalysisStatus.DONE ||
-          next.status === ResumeAnalysisStatus.FAILED
-        ) {
-          return;
-        }
-
-        timer = setTimeout(() => {
-          void poll();
-        }, GUEST_ANALYSIS_POLL_INTERVAL_MS);
-      } catch (error) {
-        if (cancelled || controller.signal.aborted) {
-          return;
-        }
-
-        setAnalysisJob((prev) => {
-          const failed =
-            prev?.jobId === jobId
-              ? {
-                  ...prev,
-                  status: ResumeAnalysisStatus.FAILED,
-                  analysisError: ResumeAnalysisError.INTERNAL,
-                }
-              : prev;
-          analysisJobRef.current = failed;
-          return failed;
-        });
-        toast.add({
-          type: 'error',
-          ...getErrorToastContent(error),
-        });
-      }
-    };
-
-    timer = setTimeout(() => {
-      void poll();
-    }, GUEST_ANALYSIS_POLL_INTERVAL_MS);
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
-  }, [analysisJobId, analysisJobStatus]);
-
   const switchTab = useCallback(
     (nextTab: 'analysis' | 'edit', restoreScroll = true) => {
       tabScrollYRef.current[activeTab] = window.scrollY;
@@ -613,85 +310,13 @@ export function TryResumePage() {
     setLatestValues(sample);
     setHydrationKey((prev) => prev + 1);
     setJumpTo(undefined);
-    setWarnings([]);
-    setUnclassified([]);
-    setIsUnmappedSheetOpen(false);
-    setAutoValidateImported(false);
-    setExtractionJob(null);
-    setStructuringJobId(null);
-    analysisRequestSeqRef.current += 1;
-    analysisJobRef.current = null;
-    analysedJsonKeyRef.current = null;
-    setAnalysisJob(null);
-    setAnalysedJsonKey(null);
-    setIsStartingAnalysis(false);
-    setAnalysisRateLimitMessage(null);
+    resetExtraction();
+    resetAnalysis();
     if (stage === 'review') {
       setStage('editor');
       setActiveTab('analysis');
     }
-  }, [stage]);
-
-  const handleExtractionStarted = useCallback((job: IGuestExtractResumeResponse) => {
-    setStructuringJobId(null);
-    setExtractionJob(job);
-    analysisRequestSeqRef.current += 1;
-    analysisJobRef.current = null;
-    analysedJsonKeyRef.current = null;
-    setAnalysisJob(null);
-    setAnalysedJsonKey(null);
-    setIsStartingAnalysis(false);
-    setAnalysisRateLimitMessage(null);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
-
-  const handleReuploadFile = async (file: File | undefined) => {
-    if (!file || isReuploading) {
-      return;
-    }
-
-    const validation = validateResumeUploadFile(file);
-    if (!validation.valid) {
-      toast.add({
-        type: 'error',
-        title: validation.title,
-        description: validation.description,
-      });
-      return;
-    }
-
-    setIsReuploading(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const response = await ky
-        .post(`${API_PREFIX}/resumes/guest/extract`, { body: formData })
-        .json<IGuestExtractResumeResponse>();
-
-      handleExtractionStarted(response);
-    } catch (uploadError) {
-      if (isHTTPError(uploadError) && uploadError.response.status === 429) {
-        const problem = uploadError.data as IProblemDetails | undefined;
-        toast.add({
-          type: 'error',
-          title: 'Guest import limit reached',
-          description: problem?.title ?? 'Create a free account to get 10 free AI runs.',
-        });
-        return;
-      }
-
-      toast.add({
-        type: 'error',
-        ...getErrorToastContent(uploadError),
-      });
-    } finally {
-      setIsReuploading(false);
-      if (reuploadInputRef.current) {
-        reuploadInputRef.current.value = '';
-      }
-    }
-  };
+  }, [resetAnalysis, resetExtraction, stage]);
 
   const handleAppendToSummary = useCallback((block: IUnclassifiedBlock) => {
     const handle = formHandleRef.current;
@@ -724,10 +349,6 @@ export function TryResumePage() {
     });
   }, []);
 
-  const handleDismissBlock = useCallback((blockId: string) => {
-    setUnclassified((prev) => prev.filter((block) => block.id !== blockId));
-  }, []);
-
   const handleRequestLogin = useCallback(() => {
     const current = formHandleRef.current?.getValues() ?? latestValuesRef.current;
     saveGuestResume({
@@ -751,128 +372,6 @@ export function TryResumePage() {
     void navigate('/login');
   }, [navigate]);
 
-  const startGuestAiAnalysis = useCallback(
-    async (
-      validJson: IResumeJson,
-      normalizedJson: ICreateResumeDtoInput['json'],
-      options?: { force?: boolean },
-    ) => {
-      const requestSeq = analysisRequestSeqRef.current + 1;
-      analysisRequestSeqRef.current = requestSeq;
-
-      let effectiveConfig = guestAnalysisConfigRef.current;
-      if (!effectiveConfig && guestAnalysisConfigPromiseRef.current) {
-        setIsStartingAnalysis(true);
-        effectiveConfig = await guestAnalysisConfigPromiseRef.current;
-        if (analysisRequestSeqRef.current !== requestSeq) {
-          return;
-        }
-      }
-
-      if (!isConfigCurrentlyUngated(effectiveConfig)) {
-        if (effectiveConfig?.enabled) {
-          const expiredConfig: IGuestAnalysisConfigResponse = {
-            enabled: false,
-            ungatedUntil: effectiveConfig.ungatedUntil,
-          };
-          guestAnalysisConfigRef.current = expiredConfig;
-          setGuestAnalysisConfig(expiredConfig);
-        }
-        setIsStartingAnalysis(false);
-        return;
-      }
-
-      const jsonKey = JSON.stringify(normalizedJson);
-      if (
-        !options?.force &&
-        analysisJobRef.current?.status === ResumeAnalysisStatus.DONE &&
-        analysisJobRef.current.report &&
-        analysedJsonKeyRef.current === jsonKey
-      ) {
-        setIsStartingAnalysis(false);
-        return;
-      }
-
-      setAnalysisRateLimitMessage(null);
-      setIsStartingAnalysis(true);
-      analysedJsonKeyRef.current = jsonKey;
-      setAnalysedJsonKey(jsonKey);
-      analysisJobRef.current = null;
-      setAnalysisJob(null);
-
-      try {
-        const response = await ky
-          .post(`${API_PREFIX}/resumes/guest/analysis`, {
-            json: { json: validJson },
-          })
-          .json<IGuestAnalysisResponse>();
-
-        if (analysisRequestSeqRef.current !== requestSeq) {
-          return;
-        }
-
-        analysisJobRef.current = response;
-        setAnalysisJob(response);
-      } catch (error) {
-        if (analysisRequestSeqRef.current !== requestSeq) {
-          return;
-        }
-
-        if (isHTTPError(error) && error.response.status === 403) {
-          const gatedConfig: IGuestAnalysisConfigResponse = {
-            enabled: false,
-            ungatedUntil: guestAnalysisConfigRef.current?.ungatedUntil ?? null,
-          };
-          guestAnalysisConfigRef.current = gatedConfig;
-          setGuestAnalysisConfig(gatedConfig);
-          analysisJobRef.current = null;
-          analysedJsonKeyRef.current = null;
-          setAnalysisJob(null);
-          setAnalysedJsonKey(null);
-          return;
-        }
-
-        if (isHTTPError(error) && error.response.status === 429) {
-          const problem = error.data as IProblemDetails | undefined;
-          const message =
-            problem?.title ??
-            'Guest analysis limit reached. Create a free account for 10 free AI runs.';
-          analysisJobRef.current = null;
-          analysedJsonKeyRef.current = null;
-          setAnalysisJob(null);
-          setAnalysedJsonKey(null);
-          setAnalysisRateLimitMessage(message);
-          toast.add({
-            type: 'error',
-            title: 'Guest analysis limit reached',
-            description: 'Create a free account for 10 free AI runs.',
-          });
-          return;
-        }
-
-        const failedRecord: IGuestAnalysisResponse = {
-          jobId: '',
-          status: ResumeAnalysisStatus.FAILED,
-          report: null,
-          analysisError: ResumeAnalysisError.INTERNAL,
-        };
-        analysisJobRef.current = failedRecord;
-        analysedJsonKeyRef.current = null;
-        setAnalysisJob(failedRecord);
-        setAnalysedJsonKey(null);
-        toast.add({
-          type: 'error',
-          ...getErrorToastContent(error),
-        });
-      } finally {
-        if (analysisRequestSeqRef.current === requestSeq) {
-          setIsStartingAnalysis(false);
-        }
-      }
-    },
-    [],
-  );
-
   const handleAnalyse = useCallback(
     (validData: ICreateResumeDto) => {
       const normalized = mergeDraftWithBlankDefaults(validData.name, validData.json);
@@ -891,17 +390,31 @@ export function TryResumePage() {
     [startGuestAiAnalysis],
   );
 
-  const handleReanalyse = useCallback(async () => {
-    const valid = await formHandleRef.current?.validateAndGetValues();
-    if (!valid) {
-      if (stage === 'review' && activeTab === 'analysis') {
-        switchTab('edit', false);
+  const validateOrFocusForm = useCallback(
+    async (errorDescription: string): Promise<ICreateResumeDto | null> => {
+      const valid = await formHandleRef.current?.validateAndGetValues();
+      if (!valid) {
+        if (stage === 'review' && activeTab === 'analysis') {
+          switchTab('edit', false);
+        }
+        toast.add({
+          type: 'error',
+          title: 'Complete required fields',
+          description: errorDescription,
+        });
+        return null;
       }
-      toast.add({
-        type: 'error',
-        title: 'Complete required fields',
-        description: 'Fill in the highlighted fields before running AI analysis.',
-      });
+
+      return valid;
+    },
+    [activeTab, stage, switchTab],
+  );
+
+  const handleReanalyse = useCallback(async () => {
+    const valid = await validateOrFocusForm(
+      'Fill in the highlighted fields before running AI analysis.',
+    );
+    if (!valid) {
       return;
     }
 
@@ -911,19 +424,13 @@ export function TryResumePage() {
     setName(normalized.name);
     setLatestValues(normalized);
     void startGuestAiAnalysis(valid.json, normalized.json, { force: true });
-  }, [activeTab, stage, startGuestAiAnalysis, switchTab]);
+  }, [startGuestAiAnalysis, validateOrFocusForm]);
 
   const handlePreview = useCallback(async () => {
-    const valid = await formHandleRef.current?.validateAndGetValues();
+    const valid = await validateOrFocusForm(
+      'Fill in the highlighted fields before previewing your resume.',
+    );
     if (!valid) {
-      if (stage === 'review' && activeTab === 'analysis') {
-        switchTab('edit', false);
-      }
-      toast.add({
-        type: 'error',
-        title: 'Complete required fields',
-        description: 'Fill in the highlighted fields before previewing your resume.',
-      });
       return;
     }
 
@@ -934,23 +441,17 @@ export function TryResumePage() {
       resumeName: valid.name,
       json: valid.json,
     });
-  }, [activeTab, openPreview, stage, switchTab]);
+  }, [openPreview, validateOrFocusForm]);
 
   const handleDownloadPdf = useCallback(async () => {
     if (isDownloading) {
       return;
     }
 
-    const valid = await formHandleRef.current?.validateAndGetValues();
+    const valid = await validateOrFocusForm(
+      'Fill in the highlighted fields before downloading your PDF.',
+    );
     if (!valid) {
-      if (stage === 'review' && activeTab === 'analysis') {
-        switchTab('edit', false);
-      }
-      toast.add({
-        type: 'error',
-        title: 'Complete required fields',
-        description: 'Fill in the highlighted fields before downloading your PDF.',
-      });
       return;
     }
 
@@ -958,10 +459,7 @@ export function TryResumePage() {
     const cached = getCachedResumePdfBlob(cacheKey);
     if (cached) {
       triggerPdfBlobDownload(cached, valid.name);
-      toast.add({
-        type: 'success',
-        title: 'PDF downloaded',
-      });
+      toast.add({ type: 'success', title: 'PDF downloaded' });
       return;
     }
 
@@ -970,36 +468,15 @@ export function TryResumePage() {
       const blob = await renderEphemeralPreviewPdf(valid.json, 'guest');
       setCachedResumePdfBlob(cacheKey, blob);
       triggerPdfBlobDownload(blob, valid.name);
-      toast.add({
-        type: 'success',
-        title: 'PDF downloaded',
-      });
+      toast.add({ type: 'success', title: 'PDF downloaded' });
     } catch (error) {
-      toast.add({
-        type: 'error',
-        ...getErrorToastContent(error),
-      });
+      toast.add({ type: 'error', ...getErrorToastContent(error) });
     } finally {
       setIsDownloading(false);
     }
-  }, [activeTab, isDownloading, stage, switchTab]);
+  }, [isDownloading, validateOrFocusForm]);
 
   const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
-  const isExtracting =
-    extractionJob?.status === ResumeExtractionStatus.QUEUED ||
-    extractionJob?.status === ResumeExtractionStatus.PROCESSING;
-  const isExtractionFailed = extractionJob?.status === ResumeExtractionStatus.FAILED;
-  const isAiAnalysisUngated = isConfigCurrentlyUngated(guestAnalysisConfig);
-  const isAiAnalysisInProgress =
-    isStartingAnalysis ||
-    analysisJob?.status === ResumeAnalysisStatus.QUEUED ||
-    analysisJob?.status === ResumeAnalysisStatus.GENERATING;
-  const currentNormalizedJsonKey = JSON.stringify(latestValues.json);
-  const isAnalysisStale =
-    analysisJob?.status === ResumeAnalysisStatus.DONE &&
-    Boolean(analysisJob.report) &&
-    analysedJsonKey !== null &&
-    analysedJsonKey !== currentNormalizedJsonKey;
   const handleOpenFindingField = ({ tab, anchorId, line }: IResumeJumpTarget) => {
     setJumpTo({ tab, anchorId, line });
     switchTab('edit', false);
@@ -1007,7 +484,9 @@ export function TryResumePage() {
 
   const editorFooterLeft = (
     <div className="flex flex-wrap items-center gap-2">
-      <ResetButton onReset={handleReset} />
+      <Button type="button" variant="secondary" onClick={handleReset}>
+        Reset
+      </Button>
       {unclassified.length > 0 && (
         <Button
           type="button"
@@ -1052,7 +531,7 @@ export function TryResumePage() {
         </div>
       </header>
 
-      {isExtracting ? (
+      {isExtracting && extractionJob ? (
         <div className="mx-auto flex w-full max-w-2xl grow flex-col items-center justify-center px-6 py-12 lg:px-0">
           <Card className="w-full max-w-md text-center">
             <CardHeader className="items-center">
@@ -1079,7 +558,7 @@ export function TryResumePage() {
             </CardContent>
           </Card>
         </div>
-      ) : isExtractionFailed ? (
+      ) : isExtractionFailed && extractionJob ? (
         <div className="mx-auto flex w-full max-w-2xl grow flex-col items-center justify-center px-6 py-12 lg:px-0">
           <input
             ref={reuploadInputRef}
@@ -1099,7 +578,7 @@ export function TryResumePage() {
               </div>
               <CardTitle>Resume extraction failed</CardTitle>
               <CardDescription>
-                {getExtractionErrorMessage(extractionJob.extractionError)}
+                {getExtractionErrorMessage(extractionJob.extractionError, 'guest')}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-center gap-3">
@@ -1115,7 +594,7 @@ export function TryResumePage() {
                 type="button"
                 variant="secondary"
                 disabled={isReuploading}
-                onClick={() => setExtractionJob(null)}
+                onClick={clearExtractionJob}
               >
                 Back to editor
               </Button>
@@ -1124,7 +603,7 @@ export function TryResumePage() {
         </div>
       ) : stage === 'editor' ? (
         <div className="mx-auto flex w-full max-w-2xl grow flex-col gap-6 px-6 pt-4 lg:px-0">
-          <ExtractionWarningsBanner warnings={warnings} onDismiss={() => setWarnings([])} />
+          <ExtractionWarningsBanner warnings={warnings} onDismiss={dismissWarnings} />
           <ResumeForm
             type="guest"
             initialValues={initialValues}
@@ -1146,9 +625,7 @@ export function TryResumePage() {
                   variant="outline"
                   aria-label="Preview"
                   size="icon"
-                  onClick={() => {
-                    void handlePreview();
-                  }}
+                  onClick={() => void handlePreview()}
                 >
                   <Icon icon={ViewIcon} />
                 </Button>
@@ -1207,9 +684,7 @@ export function TryResumePage() {
                   type="button"
                   variant="outline"
                   aria-label="Preview"
-                  onClick={() => {
-                    void handlePreview();
-                  }}
+                  onClick={() => void handlePreview()}
                 >
                   <Icon icon={ViewIcon} aria-hidden />
                   <span className="hidden sm:inline">Preview</span>
@@ -1222,128 +697,21 @@ export function TryResumePage() {
             </div>
 
             <TabsContent value="analysis" keepMounted className="flex flex-col gap-6 pb-8">
-              {isAiAnalysisInProgress ? (
-                <Empty className="border">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Spinner />
-                    </EmptyMedia>
-                    <EmptyTitle>Analysing your resume</EmptyTitle>
-                    <EmptyDescription>
-                      Checking your bullets for impact, clarity, and skill alignment. Results appear
-                      automatically.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : isAiAnalysisUngated ? (
-                analysisRateLimitMessage ? (
-                  <>
-                    <Alert role="status" variant="warning">
-                      <Icon icon={TriangleAlertIcon} aria-hidden />
-                      <AlertTitle>Guest AI analysis limit reached</AlertTitle>
-                      <AlertDescription>{analysisRateLimitMessage}</AlertDescription>
-                      <AlertAction>
-                        <Button type="button" size="sm" onClick={handleRequestLogin}>
-                          Create free account
-                        </Button>
-                      </AlertAction>
-                    </Alert>
-                    <GuestAnalysisReport
-                      resumeJson={latestValues.json}
-                      onOpenField={handleOpenFindingField}
-                      onRequestLogin={handleRequestLogin}
-                    />
-                  </>
-                ) : analysisJob?.status === ResumeAnalysisStatus.DONE && analysisJob.report ? (
-                  <div className="flex flex-col gap-6">
-                    {isAnalysisStale && (
-                      <Alert role="status" variant="warning">
-                        <Icon icon={TriangleAlertIcon} aria-hidden />
-                        <AlertTitle>Resume changed since this analysis</AlertTitle>
-                        <AlertDescription>
-                          Re-analyse to refresh the score and findings.
-                        </AlertDescription>
-                        <AlertAction>
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={isAiAnalysisInProgress}
-                            onClick={() => void handleReanalyse()}
-                          >
-                            <Icon icon={SparklesIcon} aria-hidden />
-                            Re-analyse
-                          </Button>
-                        </AlertAction>
-                      </Alert>
-                    )}
-                    <AnalysisReport
-                      report={analysisJob.report}
-                      resumeJson={latestValues.json}
-                      showReanalyse={!isAnalysisStale}
-                      isReanalysing={isAiAnalysisInProgress}
-                      onReanalyse={() => void handleReanalyse()}
-                      onOpenField={handleOpenFindingField}
-                    />
-                  </div>
-                ) : analysisJob?.status === ResumeAnalysisStatus.FAILED ? (
-                  <Empty className="border">
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <Icon icon={BotOffIcon} aria-hidden />
-                      </EmptyMedia>
-                      <EmptyTitle>Analysis failed</EmptyTitle>
-                      <EmptyDescription>
-                        {analysisJob.analysisError === ResumeAnalysisError.PROVIDER_UNAVAILABLE
-                          ? 'The analysis service is unavailable right now. Try again in a moment.'
-                          : 'Something went wrong while analysing your resume.'}
-                      </EmptyDescription>
-                    </EmptyHeader>
-                    <EmptyContent>
-                      <Button
-                        type="button"
-                        disabled={isAiAnalysisInProgress}
-                        onClick={() => void handleReanalyse()}
-                      >
-                        <Icon icon={RefreshIcon} aria-hidden />
-                        Try again
-                      </Button>
-                    </EmptyContent>
-                  </Empty>
-                ) : (
-                  <Empty className="border">
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <Icon icon={AiSearchLinesIcon} aria-hidden />
-                      </EmptyMedia>
-                      <EmptyTitle>Ready to analyse</EmptyTitle>
-                      <EmptyDescription>
-                        Score this resume out of 100 and get line-level wording fixes tied directly
-                        to each bullet.
-                      </EmptyDescription>
-                    </EmptyHeader>
-                    <EmptyContent>
-                      <Button
-                        type="button"
-                        disabled={isAiAnalysisInProgress}
-                        onClick={() => void handleReanalyse()}
-                      >
-                        <Icon icon={AiSearchLinesIcon} aria-hidden />
-                        Analyse
-                      </Button>
-                    </EmptyContent>
-                  </Empty>
-                )
-              ) : (
-                <GuestAnalysisReport
-                  resumeJson={latestValues.json}
-                  onOpenField={handleOpenFindingField}
-                  onRequestLogin={handleRequestLogin}
-                />
-              )}
+              <TryAnalysisPanel
+                resumeJson={latestValues.json}
+                analysisJob={analysis.analysisJob}
+                analysisRateLimitMessage={analysis.analysisRateLimitMessage}
+                isAiAnalysisUngated={analysis.isAiAnalysisUngated}
+                isAiAnalysisInProgress={analysis.isAiAnalysisInProgress}
+                isAnalysisStale={analysis.isAnalysisStale}
+                onReanalyse={() => void handleReanalyse()}
+                onOpenField={handleOpenFindingField}
+                onRequestLogin={handleRequestLogin}
+              />
             </TabsContent>
 
             <TabsContent value="edit" keepMounted className="flex flex-col gap-6">
-              <ExtractionWarningsBanner warnings={warnings} onDismiss={() => setWarnings([])} />
+              <ExtractionWarningsBanner warnings={warnings} onDismiss={dismissWarnings} />
               <ResumeForm
                 type="guest"
                 initialValues={initialValues}
@@ -1376,18 +744,18 @@ export function TryResumePage() {
         onOpenChange={setIsUnmappedSheetOpen}
         blocks={unclassified}
         onAppendToSummary={handleAppendToSummary}
-        onDismissBlock={handleDismissBlock}
+        onDismissBlock={dismissUnclassifiedBlock}
       />
 
       <ResumePreviewSheet
-        open={isPreviewOpen}
-        onOpenChange={handlePreviewOpenChange}
-        resumeName={previewResumeName}
-        isLoading={isPreviewLoading}
-        error={previewError}
-        pdfBlob={previewPdfBlob}
-        isUnsavedPreview={isUnsavedPreview}
-        onRetry={retryPreview}
+        open={preview.isOpen}
+        onOpenChange={preview.onOpenChange}
+        resumeName={preview.resumeName}
+        isLoading={preview.isLoading}
+        error={preview.error}
+        pdfBlob={preview.pdfBlob}
+        isUnsavedPreview={preview.isUnsavedPreview}
+        onRetry={preview.retry}
       />
     </div>
   );

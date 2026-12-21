@@ -8,7 +8,12 @@ import type { PrismaService } from '@/infra/database/prisma.service';
 import type { S3Service } from '@/infra/storage/s3.service';
 
 import type { RenderQueueJobData } from '../types';
+import * as compileLatex from './compile-latex';
 import { RenderResumeProcessor } from './render-resume.processor';
+
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
 
 const mockCompileResumePdfToFile = jest.fn<
   Promise<{ texFilePath: string; pdfFilePath: string }>,
@@ -18,13 +23,6 @@ const mockCompileResumePdfBuffer = jest.fn<Promise<Buffer>, [string, IResumeJson
 const mockMkdirSync = jest.fn<string | undefined, [string, { recursive?: boolean }?]>();
 const mockFsOpen = jest.fn<Promise<{ createReadStream: () => unknown }>, [string]>();
 const mockFsRm = jest.fn<Promise<void>, [string, { recursive?: boolean; force?: boolean }?]>();
-
-jest.mock('./compile-latex', () => ({
-  compileResumePdfToFile: (workDir: string, json: IResumeJson) =>
-    mockCompileResumePdfToFile(workDir, json),
-  compileResumePdfBuffer: (renderOutputPath: string, json: IResumeJson) =>
-    mockCompileResumePdfBuffer(renderOutputPath, json),
-}));
 
 jest.mock('fs', () => ({
   mkdirSync: (targetPath: string, options?: { recursive?: boolean }) =>
@@ -77,25 +75,34 @@ describe('RenderResumeProcessor', () => {
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
 
+    jest
+      .spyOn(compileLatex, 'compileResumePdfToFile')
+      .mockImplementation((workDir, json) => mockCompileResumePdfToFile(workDir, json));
+    jest
+      .spyOn(compileLatex, 'compileResumePdfBuffer')
+      .mockImplementation((renderOutputPath, json) =>
+        mockCompileResumePdfBuffer(renderOutputPath, json),
+      );
+
     workerFindUnique = jest.fn();
     workerUpdate = jest.fn().mockResolvedValue(undefined);
     uploadFile = jest.fn().mockResolvedValue({ bucket: 'test-bucket', key: 'resume.pdf' });
 
-    const prismaMock = {
+    const prismaMock = asStub<PrismaService>({
       resumeRenderWorker: {
         findUnique: workerFindUnique,
         update: workerUpdate,
       },
-    } as unknown as PrismaService;
+    });
 
-    const s3Mock = {
+    const s3Mock = asStub<S3Service>({
       uploadFile,
-    } as unknown as S3Service;
+    });
 
-    const appConfigMock = {
+    const appConfigMock = asStub<IAppConfig>({
       env: 'production',
       renderOutputPath: '/tmp/render-output',
-    } as unknown as IAppConfig;
+    });
 
     processor = new RenderResumeProcessor(prismaMock, s3Mock, appConfigMock);
   });
@@ -109,10 +116,10 @@ describe('RenderResumeProcessor', () => {
     const pdfBuffer = Buffer.from('%PDF-1.4\npreview bytes');
     mockCompileResumePdfBuffer.mockResolvedValueOnce(pdfBuffer);
 
-    const job = {
+    const job = asStub<Job<RenderQueueJobData>>({
       name: RENDER_PREVIEW_PDF_JOB_NAME,
       data: { json },
-    } as unknown as Job<RenderQueueJobData>;
+    });
 
     const result = await processor.process(job);
 
@@ -138,10 +145,10 @@ describe('RenderResumeProcessor', () => {
       resume: { json },
     });
 
-    const job = {
+    const job = asStub<Job<RenderQueueJobData>>({
       name: RENDER_PDF_JOB_NAME,
       data: { workerId: 12 },
-    } as unknown as Job<RenderQueueJobData>;
+    });
 
     const result = await processor.process(job);
 
@@ -166,10 +173,10 @@ describe('RenderResumeProcessor', () => {
   });
 
   it('marks worker FAILED on unknown job name when workerId is present', async () => {
-    const job = {
+    const job = asStub<Job<RenderQueueJobData>>({
       name: 'unknown-job',
       data: { workerId: 45 },
-    } as unknown as Job<RenderQueueJobData>;
+    });
 
     await expect(processor.process(job)).rejects.toThrow(
       new UnrecoverableError('Unknown job name'),
@@ -181,10 +188,10 @@ describe('RenderResumeProcessor', () => {
   });
 
   it('throws UnrecoverableError without updating worker status when unknown job has no workerId', async () => {
-    const job = {
+    const job = asStub<Job<RenderQueueJobData>>({
       name: 'unknown-job',
       data: { json: makeValidResumeJson() },
-    } as unknown as Job<RenderQueueJobData>;
+    });
 
     await expect(processor.process(job)).rejects.toThrow(
       new UnrecoverableError('Unknown job name'),

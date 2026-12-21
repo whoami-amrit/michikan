@@ -7,14 +7,11 @@ import type { IGuestExtractResumeResponse } from 'shared';
 
 import { S3Service } from '@/infra/storage/s3.service';
 
-import { generateGuestExtractionJobId, GuestExtractionStore } from './guest-extraction.store';
+import { generateGuestJobId, runBestEffortCompensation } from '../guest-job-store.service';
+import { GuestExtractionStore } from './guest-extraction.store';
 import type { ExtractQueueJobData } from './types';
 import { validateAndDetectResumeFile } from './validate-resume-file';
 
-/**
- * Orchestrates ephemeral, IP rate-limited resume extraction for unauthenticated
- * /try guests using the shared BullMQ extraction pipeline.
- */
 @Injectable()
 export class GuestExtractionService {
   private readonly logger = new Logger(GuestExtractionService.name);
@@ -35,7 +32,7 @@ export class GuestExtractionService {
 
     await this.guestExtractionStore.reserveRateLimit(clientIp);
 
-    const jobId = generateGuestExtractionJobId();
+    const jobId = generateGuestJobId();
     const s3Key = `guest-extract-tmp/${jobId}`;
     let uploaded = false;
     let stateCreated = false;
@@ -96,31 +93,26 @@ export class GuestExtractionService {
     uploaded: boolean,
     stateCreated: boolean,
   ): Promise<void> {
-    await this.runBestEffortCompensation('release guest extraction rate limit', () =>
-      this.guestExtractionStore.releaseRateLimit(clientIp),
+    await runBestEffortCompensation(
+      this.logger,
+      'guest extraction',
+      'release guest extraction rate limit',
+      () => this.guestExtractionStore.releaseRateLimit(clientIp),
     );
     if (uploaded) {
-      await this.runBestEffortCompensation('delete temp guest S3 object', () =>
-        this.s3Service.deleteObject(s3Key),
+      await runBestEffortCompensation(
+        this.logger,
+        'guest extraction',
+        'delete temp guest S3 object',
+        () => this.s3Service.deleteObject(s3Key),
       );
     }
     if (stateCreated) {
-      await this.runBestEffortCompensation('delete orphaned guest extraction state', () =>
-        this.guestExtractionStore.deleteJob(jobId),
-      );
-    }
-  }
-
-  private async runBestEffortCompensation(
-    action: string,
-    task: () => Promise<unknown>,
-  ): Promise<void> {
-    try {
-      await task();
-    } catch (error) {
-      this.logger.warn(
-        `Failed to ${action} during guest extraction rollback`,
-        error instanceof Error ? error.stack : undefined,
+      await runBestEffortCompensation(
+        this.logger,
+        'guest extraction',
+        'delete orphaned guest extraction state',
+        () => this.guestExtractionStore.deleteJob(jobId),
       );
     }
   }

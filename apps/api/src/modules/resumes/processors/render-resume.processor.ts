@@ -78,6 +78,8 @@ export class RenderResumeProcessor extends WorkerHost {
   }
 
   private async renderPdf({ workerId }: IRenderPdfWorker) {
+    let workDir: string | null = null;
+
     try {
       await this.updateJobStatus(workerId, { status: 'IN_PROGRESS' });
 
@@ -89,14 +91,12 @@ export class RenderResumeProcessor extends WorkerHost {
       });
 
       const parsedJson = ResumeJsonSchema.parse(job!.resume.json);
-      const workDir = path.join(this.renderOutputPath, String(workerId));
+      workDir = path.join(this.renderOutputPath, String(workerId));
       const { pdfFilePath } = await compileResumePdfToFile(workDir, parsedJson);
 
       const storageKey = await this.uploadPdfAndGetStorageKey(workerId, pdfFilePath);
 
       await this.updateJobStatus(workerId, { status: 'COMPLETED', storageKey });
-
-      await this.cleanupLocalJobDir(workDir);
     } catch (error) {
       this.logger.error(error, error instanceof Error ? error.stack : { error });
 
@@ -105,6 +105,10 @@ export class RenderResumeProcessor extends WorkerHost {
       });
 
       throw error;
+    } finally {
+      if (workDir) {
+        await this.cleanupLocalJobDir(workDir);
+      }
     }
   }
 

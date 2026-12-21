@@ -112,36 +112,41 @@ export function useResumePreview() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    try {
-      const blob =
-        request.kind === 'saved'
-          ? await renderSavedResumePdf(request.resumeId, controller.signal)
-          : await renderEphemeralPreviewPdf(request.json, request.mode, controller.signal);
+    const renderPromise =
+      request.kind === 'saved'
+        ? renderSavedResumePdf(request.resumeId, controller.signal)
+        : renderEphemeralPreviewPdf(request.json, request.mode, controller.signal);
 
-      if (controller.signal.aborted || requestSeqRef.current !== seq || !isMountedRef.current) {
-        return;
-      }
+    await renderPromise
+      .then(
+        (blob) => {
+          if (controller.signal.aborted || requestSeqRef.current !== seq || !isMountedRef.current) {
+            return;
+          }
 
-      setCachedResumePdfBlob(cacheKey, blob);
-      setPdfBlob(blob);
-      setIsLoading(false);
-    } catch (err) {
-      if (
-        controller.signal.aborted ||
-        isAbortError(err) ||
-        requestSeqRef.current !== seq ||
-        !isMountedRef.current
-      ) {
-        return;
-      }
+          setCachedResumePdfBlob(cacheKey, blob);
+          setPdfBlob(blob);
+          setIsLoading(false);
+        },
+        (err: unknown) => {
+          if (
+            controller.signal.aborted ||
+            isAbortError(err) ||
+            requestSeqRef.current !== seq ||
+            !isMountedRef.current
+          ) {
+            return;
+          }
 
-      setError(extractPreviewErrorMessage(err));
-      setIsLoading(false);
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
-    }
+          setError(extractPreviewErrorMessage(err));
+          setIsLoading(false);
+        },
+      )
+      .finally(() => {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+      });
   }, []);
 
   const retry = useCallback(() => {

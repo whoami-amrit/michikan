@@ -7,7 +7,7 @@ import {
   MinusSignIcon,
   RefreshIcon,
 } from '@hugeicons/core-free-icons';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ const ResumePdfViewer = lazy(() => import('./resume-pdf-viewer'));
 
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 const DEFAULT_ZOOM_INDEX = 2;
+const NEW_TAB_BLOB_REVOKE_DELAY_MS = 60_000;
 
 export interface IResumePreviewSheetProps {
   open: boolean;
@@ -63,7 +64,6 @@ export function ResumePreviewSheet({
   const [renderErrorState, setRenderErrorState] = useState<{ blob: Blob; message: string } | null>(
     null,
   );
-  const objectUrlRef = useRef<string | null>(null);
 
   if (open !== prevOpen) {
     setPrevOpen(open);
@@ -72,23 +72,6 @@ export function ResumePreviewSheet({
       setRenderErrorState(null);
     }
   }
-
-  useEffect(() => {
-    if (!pdfBlob) {
-      objectUrlRef.current = null;
-      return;
-    }
-
-    const nextUrl = URL.createObjectURL(pdfBlob);
-    objectUrlRef.current = nextUrl;
-
-    return () => {
-      URL.revokeObjectURL(nextUrl);
-      if (objectUrlRef.current === nextUrl) {
-        objectUrlRef.current = null;
-      }
-    };
-  }, [pdfBlob]);
 
   const handleLoadNumPages = useCallback(
     (pages: number) => {
@@ -121,12 +104,15 @@ export function ResumePreviewSheet({
   };
 
   const handleOpenInNewTab = () => {
-    const objectUrl = objectUrlRef.current;
-    if (!objectUrl) {
+    if (!pdfBlob) {
       return;
     }
 
-    window.open(objectUrl, '_blank', 'noopener,noreferrer');
+    const url = URL.createObjectURL(pdfBlob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, NEW_TAB_BLOB_REVOKE_DELAY_MS);
   };
 
   const zoom = ZOOM_STEPS[zoomIndex];

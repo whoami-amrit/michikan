@@ -13,7 +13,8 @@ import type { Queue } from 'bullmq';
 import { ResumeAnalysisStatus } from 'db';
 import type { IGuestAnalysisConfigResponse, IGuestAnalysisResponse, IResumeJson } from 'shared';
 
-import { generateGuestAnalysisJobId, GuestAnalysisStore } from './guest-analysis.store';
+import { generateGuestJobId, runBestEffortCompensation } from '../guest-job-store.service';
+import { GuestAnalysisStore } from './guest-analysis.store';
 import type { IAnalyzerJobData } from './types';
 
 @Injectable()
@@ -73,7 +74,7 @@ export class GuestAnalysisService implements OnModuleInit {
 
     await this.guestAnalysisStore.reserveRateLimit(clientIp);
 
-    const jobId = generateGuestAnalysisJobId();
+    const jobId = generateGuestJobId();
     let stateCreated = false;
 
     const initialRecord: IGuestAnalysisResponse = {
@@ -122,26 +123,18 @@ export class GuestAnalysisService implements OnModuleInit {
     jobId: string,
     stateCreated: boolean,
   ): Promise<void> {
-    await this.runBestEffortCompensation('release guest analysis rate limit', () =>
-      this.guestAnalysisStore.releaseRateLimit(clientIp),
+    await runBestEffortCompensation(
+      this.logger,
+      'guest analysis',
+      'release guest analysis rate limit',
+      () => this.guestAnalysisStore.releaseRateLimit(clientIp),
     );
     if (stateCreated) {
-      await this.runBestEffortCompensation('delete orphaned guest analysis state', () =>
-        this.guestAnalysisStore.deleteJob(jobId),
-      );
-    }
-  }
-
-  private async runBestEffortCompensation(
-    action: string,
-    task: () => Promise<unknown>,
-  ): Promise<void> {
-    try {
-      await task();
-    } catch (error) {
-      this.logger.warn(
-        `Failed to ${action} during guest analysis rollback`,
-        error instanceof Error ? error.stack : undefined,
+      await runBestEffortCompensation(
+        this.logger,
+        'guest analysis',
+        'delete orphaned guest analysis state',
+        () => this.guestAnalysisStore.deleteJob(jobId),
       );
     }
   }

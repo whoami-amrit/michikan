@@ -6,7 +6,7 @@ import {
   SearchRemoveIcon,
   ViewIcon,
 } from '@hugeicons/core-free-icons';
-import { ResumeExtractionError, ResumeExtractionStatus } from 'db';
+import { ResumeExtractionStatus } from 'db';
 import { isHTTPError } from 'ky';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
@@ -51,6 +51,7 @@ import { useResumePreview } from '@/hooks/use-resume-preview';
 import { HttpStatus } from '@/lib/constants';
 import {
   ACCEPTED_RESUME_INPUT,
+  getExtractionErrorMessage,
   type IResumeFormHandle,
   mergeDraftWithBlankDefaults,
   normalizeDraftName,
@@ -80,20 +81,6 @@ interface IDraftLocationState {
 }
 
 type SaveStatus = 'saved' | 'saving' | 'error';
-
-const getExtractionErrorMessage = (errorCode: ResumeExtractionError | null): string => {
-  switch (errorCode) {
-    case ResumeExtractionError.QUOTA_EXCEEDED:
-      return 'You have reached your AI extraction limit. You can still continue manually or delete this draft.';
-    case ResumeExtractionError.INVALID_FILE:
-      return 'We could not process this file. Please upload a valid PDF (up to 5 pages), DOCX, PNG, or JPEG file under 10 MB.';
-    case ResumeExtractionError.PROVIDER_UNAVAILABLE:
-      return 'Our extraction service is temporarily unavailable. Try uploading again or continue manually.';
-    case ResumeExtractionError.INTERNAL:
-    default:
-      return 'Something went wrong while extracting your resume. Try uploading a different file or continue manually.';
-  }
-};
 
 function DraftEditor({
   draft,
@@ -672,19 +659,15 @@ function ResumeDraftContent({ id }: { id: string }) {
         state: { initialDraft: response.draft },
       });
     } catch (uploadError) {
-      if (
-        isHTTPError(uploadError) &&
-        (uploadError.response.status === HttpStatus.PAYMENT_REQUIRED ||
-          uploadError.response.status === 429)
-      ) {
+      if (isHTTPError(uploadError) && uploadError.response.status === 429) {
         const problem = uploadError.data as IProblemDetails | undefined;
         const content = getErrorToastContent(uploadError);
         toast.add({
           type: 'error',
-          title: problem?.title ?? 'AI quota reached',
+          title: problem?.title ?? 'Daily upload limit reached',
           description: problem?.detail
             ? content.description
-            : 'You have reached your AI extraction limit. You can continue manually instead.',
+            : 'You have reached the daily resume upload limit. You can continue manually instead.',
         });
         return;
       }
@@ -911,7 +894,9 @@ function ResumeDraftContent({ id }: { id: string }) {
                 <Icon icon={AlertCircleIcon} className="size-6" />
               </div>
               <CardTitle>Resume extraction failed</CardTitle>
-              <CardDescription>{getExtractionErrorMessage(draft.extractionError)}</CardDescription>
+              <CardDescription>
+                {getExtractionErrorMessage(draft.extractionError, 'authenticated')}
+              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-center gap-3">
               <Button

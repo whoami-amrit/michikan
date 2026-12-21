@@ -60,10 +60,10 @@ By default, full AI analysis runs only when you click **Analyse**, so you do not
 
 Your resume contains personal career history, so AI analysis runs with data collection and model training turned off on the provider side.
 
-On the **Free** plan, you get unlimited resumes, unlimited LaTeX PDF downloads, unlimited live editor linting, job tracking, and **10 lifetime AI analysis runs**. If you are iterating daily across multiple tailored resumes, **Pro** is **$5/month** and gives you **100 AI analysis runs per UTC day** along with optional auto-analysis on save.
+On the **Free** plan, you get unlimited resumes, unlimited LaTeX PDF downloads, unlimited live editor linting, job tracking, and **10 AI analysis runs per UTC day**. If you are iterating heavily across multiple tailored resumes, **Pro** is **$5/month** and gives you **100 AI analysis runs per UTC day** along with optional auto-analysis on save.
 
 ## Try Michikan v1.0 today
 
 Everything described above is live in **Michikan v1.0**.
 
-Test the workflow right away in the [live resume builder sandbox](https://www.michikan.dev/#try-workspace), [create a free account](https://app.michikan.dev/signup) (includes 10 lifetime AI runs, unlimited resumes, unlimited LaTeX PDF downloads, and unlimited live editor linting), or [inspect the code on GitHub](https://github.com/whoami-amrit/michikan). Whenever you need daily iterations across multiple resumes, you can upgrade to **Pro** ($5/month for 100 AI runs per UTC day and optional auto-analysis on save) directly inside **Account** settings.
+Test the workflow right away in the [live resume builder sandbox](https://www.michikan.dev/#try-workspace), [create a free account](https://app.michikan.dev/signup) (includes 10 AI analysis runs per UTC day, unlimited resumes, unlimited LaTeX PDF downloads, and unlimited live editor linting), or [inspect the code on GitHub](https://github.com/whoami-amrit/michikan). Whenever you need daily iterations across multiple resumes, you can upgrade to **Pro** ($5/month for 100 AI analysis runs per UTC day and optional auto-analysis on save) directly inside **Account** settings.

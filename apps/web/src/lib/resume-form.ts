@@ -1,3 +1,4 @@
+import { ResumeExtractionError } from 'db';
 import type { ICreateResumeDto, ICreateResumeDtoInput, IDraftResumeJson } from 'shared';
 
 export const DEFAULT_RESUME_NAME = 'Untitled';
@@ -218,4 +219,27 @@ export const validateResumeUploadFile = (
   }
 
   return { valid: true };
+};
+
+export const getExtractionErrorMessage = (
+  errorCode: ResumeExtractionError | null,
+  mode: 'authenticated' | 'guest',
+): string => {
+  switch (errorCode) {
+    case ResumeExtractionError.QUOTA_EXCEEDED:
+      return mode === 'guest'
+        ? 'You have reached the guest import limit. Create a free account for 12 daily resume uploads or continue editing manually.'
+        : 'You have reached the daily resume upload limit. You can still continue manually or delete this draft.';
+    case ResumeExtractionError.INVALID_FILE:
+      return 'We could not process this file. Please upload a valid PDF (up to 5 pages), DOCX, PNG, or JPEG file under 10 MB.';
+    case ResumeExtractionError.PROVIDER_UNAVAILABLE:
+      return mode === 'guest'
+        ? 'Our extraction service is temporarily unavailable. Try uploading again or continue editing manually.'
+        : 'Our extraction service is temporarily unavailable. Try uploading again or continue manually.';
+    case ResumeExtractionError.INTERNAL:
+    default:
+      return mode === 'guest'
+        ? 'Something went wrong while extracting your resume. Try uploading a different file or continue editing manually.'
+        : 'Something went wrong while extracting your resume. Try uploading a different file or continue manually.';
+  }
 };

@@ -46,18 +46,20 @@ const footerLinkClass =
     <meta name="twitter:description" content={description} />
     <script is:inline>
       const getTheme = () => {
-        let localTheme;
+        let localTheme = "system";
 
-        if (
-          typeof localStorage !== "undefined" &&
-          localStorage.getItem("theme")
-        ) {
-          localTheme = localStorage.getItem("theme");
-        } else {
-          localTheme = "system";
-          if (typeof localStorage !== "undefined") {
+        try {
+          const saved =
+            typeof localStorage !== "undefined"
+              ? localStorage.getItem("theme")
+              : null;
+          if (saved) {
+            localTheme = saved;
+          } else if (typeof localStorage !== "undefined") {
             localStorage.setItem("theme", "system");
           }
+        } catch {
+          localTheme = "system";
         }
 
         if (localTheme === "system") {
@@ -73,7 +75,9 @@ const footerLinkClass =
       document.documentElement.classList.toggle("dark", theme === "dark");
     </script>
   </head>
-  <body class="flex min-h-screen flex-col bg-background text-foreground antialiased">
+  <body
+    class="flex min-h-screen flex-col bg-background text-foreground antialiased"
+  >
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"

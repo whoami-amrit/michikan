@@ -1,6 +1,14 @@
 import escapeLatex from 'escape-latex';
 import { IResumeJson } from 'shared';
 
+const escapeLatexHrefUrl = (url: string): string =>
+  url
+    .replace(/\\/g, '%5C')
+    .replace(/\{/g, '%7B')
+    .replace(/\}/g, '%7D')
+    .replace(/%/g, '\\%')
+    .replace(/#/g, '\\#');
+
 const getPublicProfileUrlLabel = (url: string) => {
   if (!url) {
     return '';
@@ -8,7 +16,7 @@ const getPublicProfileUrlLabel = (url: string) => {
 
   const { hostname, pathname } = new URL(url);
 
-  return `${hostname.replace('www.', '')}${pathname}`;
+  return escapeLatex(`${hostname.replace('www.', '')}${pathname}`);
 };
 
 const formatDate = (date: string) => {
@@ -64,7 +72,7 @@ right=0.5in]{geometry}              % specify right page margin
 \vspace{5pt}
 
 % contact information
-\centerline{\href{mailto:${data.personalInfo.email}}{${data.personalInfo.email}} ${data.personalInfo.github ? String.raw`| \href{${data.personalInfo.github}}{${getPublicProfileUrlLabel(data.personalInfo.github)}}` : ''} ${data.personalInfo.portfolio ? String.raw`| \href{${data.personalInfo.portfolio}}{${getPublicProfileUrlLabel(data.personalInfo.portfolio)}}` : ''} ${data.personalInfo.phone ? String.raw`| ${data.personalInfo.phone}` : ''}}
+\centerline{\href{mailto:${escapeLatexHrefUrl(data.personalInfo.email)}}{${escapeLatex(data.personalInfo.email)}} ${data.personalInfo.github ? String.raw`| \href{${escapeLatexHrefUrl(data.personalInfo.github)}}{${getPublicProfileUrlLabel(data.personalInfo.github)}}` : ''} ${data.personalInfo.portfolio ? String.raw`| \href{${escapeLatexHrefUrl(data.personalInfo.portfolio)}}{${getPublicProfileUrlLabel(data.personalInfo.portfolio)}}` : ''} ${data.personalInfo.phone ? String.raw`| ${escapeLatex(data.personalInfo.phone)}` : ''}}
 
 \vspace{-10pt}
 
@@ -122,7 +130,7 @@ ${
 ${data.projects
   .map(
     (project) => String.raw`
-\textbf{${escapeLatex(project.title)}} ${project.technologies ? String.raw`| ${project.technologies}` : ''} ${project.url ? String.raw`\hfill \href{${project.url}}{${getPublicProfileUrlLabel(project.url)}}` : ''} \\
+\textbf{${escapeLatex(project.title)}} ${project.technologies ? String.raw`| ${escapeLatex(project.technologies)}` : ''} ${project.url ? String.raw`\hfill \href{${escapeLatexHrefUrl(project.url)}}{${getPublicProfileUrlLabel(project.url)}}` : ''} \\
 \vspace{-9pt}
 \begin{itemize}
   ${formatHighlights(project.highlights)

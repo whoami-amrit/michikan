@@ -24,14 +24,20 @@ import type { IAnalyzerJobData } from './analysis/types';
 import { ResumeService } from './resumes.service';
 import type { IRenderPreviewPdfResult, RenderQueueJobData } from './types';
 
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
+
 const mockQueueEventsWaitUntilReady = jest.fn<Promise<void>, []>();
 const mockQueueEventsClose = jest.fn<Promise<void>, []>();
+const mockQueueEventsOn = jest.fn();
 const mockQueueEventsConstructor = jest.fn<
-  { waitUntilReady: jest.Mock; close: jest.Mock },
+  { waitUntilReady: jest.Mock; close: jest.Mock; on: jest.Mock },
   [string, { connection: { host: string; port: number } }]
 >(() => ({
   waitUntilReady: mockQueueEventsWaitUntilReady,
   close: mockQueueEventsClose,
+  on: mockQueueEventsOn,
 }));
 
 jest.mock('bullmq', () => ({
@@ -114,7 +120,7 @@ describe('ResumeService', () => {
     getObjectSignedUrl = jest.fn();
     renderQueueAdd = jest.fn();
 
-    appConfigMock = {
+    appConfigMock = asStub<IAppConfig>({
       env: 'production',
       port: 3000,
       jwtSecret: 'secret',
@@ -126,25 +132,25 @@ describe('ResumeService', () => {
       githubClientId: '',
       githubClientSecret: '',
       githubCallbackUrl: '',
-    } as unknown as IAppConfig;
+    });
 
-    const prismaMock = {
+    const prismaMock = asStub<PrismaService>({
       resume: { findUnique: resumeFindUnique },
       resumeRenderWorker: {
         findUnique: workerFindUnique,
         findFirst: workerFindFirst,
         create: workerCreate,
       },
-    } as unknown as PrismaService;
+    });
 
-    const s3Mock = {
+    const s3Mock = asStub<S3Service>({
       getObjectBuffer,
       getObjectSignedUrl,
-    } as unknown as S3Service;
+    });
 
-    const renderQueueMock = {
+    const renderQueueMock = asStub<Queue<RenderQueueJobData, IRenderPreviewPdfResult | void>>({
       add: renderQueueAdd,
-    } as unknown as Queue<RenderQueueJobData, IRenderPreviewPdfResult | void>;
+    });
 
     service = new ResumeService(
       prismaMock,
@@ -161,7 +167,7 @@ describe('ResumeService', () => {
     jest.restoreAllMocks();
   });
 
-  describe('renderPreviewPdf and renderGuestPdf', () => {
+  describe('renderEphemeralPdf', () => {
     it('enqueues preview job, awaits QueueEvents readiness, decodes base64 PDF, and removes job', async () => {
       const json = makeValidResumeJson();
       const expectedBuffer = Buffer.from('%PDF-1.4\npreview content\n%%EOF');
@@ -186,7 +192,7 @@ describe('ResumeService', () => {
         return Promise.resolve({ waitUntilFinished, remove });
       });
 
-      const result = await service.renderPreviewPdf(json);
+      const result = await service.renderEphemeralPdf(json);
 
       expect(mockQueueEventsConstructor).toHaveBeenCalledTimes(1);
       expect(mockQueueEventsConstructor).toHaveBeenCalledWith(RENDER_QUEUE_NAME, {
@@ -218,32 +224,7 @@ describe('ResumeService', () => {
       expect(result).toEqual(expectedBuffer);
     });
 
-    it('routes renderGuestPdf through the same ephemeral render queue flow', async () => {
-      const json = makeValidResumeJson();
-      const expectedBuffer = Buffer.from('%PDF-1.4\nguest content\n%%EOF');
-      const waitUntilFinished = jest.fn().mockResolvedValueOnce({
-        pdfBase64: expectedBuffer.toString('base64'),
-      });
-      const remove = jest.fn().mockResolvedValueOnce(undefined);
-      renderQueueAdd.mockResolvedValueOnce({ waitUntilFinished, remove });
-
-      const result = await service.renderGuestPdf(json);
-
-      expect(renderQueueAdd).toHaveBeenCalledWith(
-        RENDER_PREVIEW_PDF_JOB_NAME,
-        { json },
-        {
-          attempts: 1,
-          removeOnComplete: { age: 60 },
-          removeOnFail: { age: 60 },
-        },
-      );
-      expect(waitUntilFinished).toHaveBeenCalledWith(expect.anything(), 45_000);
-      expect(remove).toHaveBeenCalledTimes(1);
-      expect(result).toEqual(expectedBuffer);
-    });
-
-    it('reuses a single QueueEvents instance across multiple preview calls', async () => {
+    it('reuses a single QueueEvents instance across multiple ephemeral render calls', async () => {
       const json = makeValidResumeJson();
       const waitUntilFinished = jest
         .fn()
@@ -251,8 +232,8 @@ describe('ResumeService', () => {
       const remove = jest.fn().mockResolvedValue(undefined);
       renderQueueAdd.mockResolvedValue({ waitUntilFinished, remove });
 
-      await service.renderPreviewPdf(json);
-      await service.renderGuestPdf(json);
+      await service.renderEphemeralPdf(json);
+      await service.renderEphemeralPdf(json);
 
       expect(mockQueueEventsConstructor).toHaveBeenCalledTimes(1);
       expect(mockQueueEventsWaitUntilReady).toHaveBeenCalledTimes(2);
@@ -266,7 +247,7 @@ describe('ResumeService', () => {
       const remove = jest.fn().mockResolvedValueOnce(undefined);
       renderQueueAdd.mockResolvedValueOnce({ waitUntilFinished, remove });
 
-      await expect(service.renderPreviewPdf(json)).rejects.toThrow(
+      await expect(service.renderEphemeralPdf(json)).rejects.toThrow(
         new GatewayTimeoutException('Resume rendering timed out. Please try again.'),
       );
       expect(remove).toHaveBeenCalledTimes(1);
@@ -278,7 +259,7 @@ describe('ResumeService', () => {
       const remove = jest.fn().mockResolvedValueOnce(undefined);
       renderQueueAdd.mockResolvedValueOnce({ waitUntilFinished, remove });
 
-      await expect(service.renderPreviewPdf(json)).rejects.toThrow(
+      await expect(service.renderEphemeralPdf(json)).rejects.toThrow(
         new InternalServerErrorException('Failed to render resume PDF'),
       );
       expect(remove).toHaveBeenCalledTimes(1);
@@ -290,7 +271,7 @@ describe('ResumeService', () => {
       const remove = jest.fn().mockRejectedValueOnce(new Error('remove failed'));
       renderQueueAdd.mockResolvedValueOnce({ waitUntilFinished, remove });
 
-      await expect(service.renderPreviewPdf(json)).rejects.toThrow(
+      await expect(service.renderEphemeralPdf(json)).rejects.toThrow(
         new InternalServerErrorException('Failed to render resume PDF'),
       );
       expect(remove).toHaveBeenCalledTimes(1);
@@ -306,7 +287,7 @@ describe('ResumeService', () => {
       const remove = jest.fn().mockResolvedValueOnce(undefined);
       renderQueueAdd.mockResolvedValueOnce({ waitUntilFinished, remove });
 
-      await service.renderPreviewPdf(json);
+      await service.renderEphemeralPdf(json);
       await service.onModuleDestroy();
       await service.onModuleDestroy();
 

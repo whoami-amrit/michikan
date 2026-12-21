@@ -14,10 +14,10 @@ const { class: className = "" } = Astro.props;
   ]}
 >
   <div class="absolute inset-x-0 top-16 border-b border-border/45"></div>
-  <div class="relative mx-auto h-full w-full max-w-6xl border-x border-border/45">
-    <span
-      class="absolute -top-px -left-2.5 h-px w-5 bg-foreground/15"
-    ></span>
+  <div
+    class="relative mx-auto h-full w-full max-w-6xl border-x border-border/45"
+  >
+    <span class="absolute -top-px -left-2.5 h-px w-5 bg-foreground/15"></span>
     <span
       class="absolute top-16 -left-2.5 h-px w-5 -translate-y-px bg-foreground/20"
     ></span>
@@ -25,9 +25,7 @@ const { class: className = "" } = Astro.props;
       class="absolute top-[calc(4rem-0.625rem)] -left-px h-5 w-px bg-foreground/20"
     ></span>
 
-    <span
-      class="absolute -top-px -right-2.5 h-px w-5 bg-foreground/15"
-    ></span>
+    <span class="absolute -top-px -right-2.5 h-px w-5 bg-foreground/15"></span>
     <span
       class="absolute top-16 -right-2.5 h-px w-5 -translate-y-px bg-foreground/20"
     ></span>

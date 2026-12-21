@@ -91,12 +91,6 @@ export function NewResumePage() {
   } = useResumePreview();
 
   useEffect(() => {
-    if (initialGuestResume) {
-      clearGuestResume();
-    }
-  }, [initialGuestResume]);
-
-  useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
@@ -132,6 +126,9 @@ export function NewResumePage() {
       }
 
       draftStateRef.current = 'created';
+      if (initialGuestResume) {
+        clearGuestResume();
+      }
       void globalMutate('/resumes/drafts');
 
       const finalName = normalizeDraftName(latestNameRef.current);
@@ -165,7 +162,7 @@ export function NewResumePage() {
         });
       }
     }
-  }, [globalMutate, navigate]);
+  }, [globalMutate, initialGuestResume, navigate]);
 
   const scheduleLazyDraftCreate = useCallback(() => {
     if (draftStateRef.current !== 'idle' || isSubmittedRef.current) {
@@ -208,8 +205,11 @@ export function NewResumePage() {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
+    if (initialGuestResume) {
+      clearGuestResume();
+    }
     isSubmittedRef.current = true;
-  }, []);
+  }, [initialGuestResume]);
 
   const handlePreview = useCallback(async () => {
     const valid = await formHandleRef.current?.validateAndGetValues();

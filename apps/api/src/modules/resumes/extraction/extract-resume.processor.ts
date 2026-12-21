@@ -232,32 +232,11 @@ export class ExtractResumeProcessor extends WorkerHost {
         throw new UnrecoverableError(`AiRun ${aiRunId} is not the current run of draft ${draftId}`);
       }
 
-      const buffer = await this.s3Service.getObjectBuffer(s3Key);
-      const { user, plugins, sourceTextForRecall } = await buildExtractionInput(
-        buffer,
+      const { normalized, usage } = await this.runExtractionPipeline(
+        s3Key,
         mimeType,
         originalFilename,
       );
-
-      const { data, usage } = await this.aiService.generateJson({
-        apiKey: this.aiCfg.openRouterOcrApiKey,
-        model: RESUME_EXTRACTION_MODEL,
-        reasoning: { effort: 'none' },
-        temperature: null,
-        timeoutMs: RESUME_EXTRACTION_TIMEOUT_MS,
-        maxTokens: RESUME_EXTRACTION_MAX_TOKENS,
-        system: RESUME_EXTRACTION_SYSTEM_PROMPT,
-        user,
-        schemaName: RESUME_EXTRACTION_SCHEMA_NAME,
-        jsonSchema: RESUME_EXTRACTION_JSON_SCHEMA,
-        zodSchema: RawLlmResumeExtractionSchema,
-        ...(plugins ? { plugins } : {}),
-      });
-
-      const normalized = normalizeExtractedResume(data, {
-        sourceFilename: originalFilename,
-        sourceTextForRecall,
-      });
 
       await this.prismaService.$transaction(async (tx) => {
         const done = await tx.resumeDraft.updateMany({
@@ -283,18 +262,7 @@ export class ExtractResumeProcessor extends WorkerHost {
 
       await this.deleteTempObjectBestEffort(s3Key);
     } catch (error) {
-      this.logger.error(
-        `Failed to extract resume for draft ${draftId}: ${String(error)}`,
-        error instanceof Error ? error.stack : undefined,
-      );
-
-      if (error instanceof AiFatalError || error instanceof InvalidResumeFileError) {
-        const unrecoverableError = new UnrecoverableError(error.message);
-        unrecoverableError.cause = error;
-        throw unrecoverableError;
-      }
-
-      throw error;
+      this.rethrowExtractionError(`resume for draft ${draftId}`, error);
     }
   }
 
@@ -323,32 +291,7 @@ export class ExtractResumeProcessor extends WorkerHost {
         extractionError: null,
       });
 
-      const buffer = await this.s3Service.getObjectBuffer(s3Key);
-      const { user, plugins, sourceTextForRecall } = await buildExtractionInput(
-        buffer,
-        mimeType,
-        originalFilename,
-      );
-
-      const { data } = await this.aiService.generateJson({
-        apiKey: this.aiCfg.openRouterOcrApiKey,
-        model: RESUME_EXTRACTION_MODEL,
-        reasoning: { effort: 'none' },
-        temperature: null,
-        timeoutMs: RESUME_EXTRACTION_TIMEOUT_MS,
-        maxTokens: RESUME_EXTRACTION_MAX_TOKENS,
-        system: RESUME_EXTRACTION_SYSTEM_PROMPT,
-        user,
-        schemaName: RESUME_EXTRACTION_SCHEMA_NAME,
-        jsonSchema: RESUME_EXTRACTION_JSON_SCHEMA,
-        zodSchema: RawLlmResumeExtractionSchema,
-        ...(plugins ? { plugins } : {}),
-      });
-
-      const normalized = normalizeExtractedResume(data, {
-        sourceFilename: originalFilename,
-        sourceTextForRecall,
-      });
+      const { normalized } = await this.runExtractionPipeline(s3Key, mimeType, originalFilename);
 
       await this.guestExtractionStore.updateJob(jobId, {
         status: ResumeExtractionStatus.DONE,
@@ -361,19 +304,58 @@ export class ExtractResumeProcessor extends WorkerHost {
 
       await this.deleteTempObjectBestEffort(s3Key);
     } catch (error) {
-      this.logger.error(
-        `Failed to extract guest resume for job ${jobId}: ${String(error)}`,
-        error instanceof Error ? error.stack : undefined,
-      );
-
-      if (error instanceof AiFatalError || error instanceof InvalidResumeFileError) {
-        const unrecoverableError = new UnrecoverableError(error.message);
-        unrecoverableError.cause = error;
-        throw unrecoverableError;
-      }
-
-      throw error;
+      this.rethrowExtractionError(`guest resume for job ${jobId}`, error);
     }
+  }
+
+  private async runExtractionPipeline(
+    s3Key: string,
+    mimeType: SupportedResumeMime,
+    originalFilename: string,
+  ) {
+    const buffer = await this.s3Service.getObjectBuffer(s3Key);
+    const { user, plugins, sourceTextForRecall } = await buildExtractionInput(
+      buffer,
+      mimeType,
+      originalFilename,
+    );
+
+    const { data, usage } = await this.aiService.generateJson({
+      apiKey: this.aiCfg.openRouterOcrApiKey,
+      model: RESUME_EXTRACTION_MODEL,
+      reasoning: { effort: 'none' },
+      temperature: null,
+      timeoutMs: RESUME_EXTRACTION_TIMEOUT_MS,
+      maxTokens: RESUME_EXTRACTION_MAX_TOKENS,
+      system: RESUME_EXTRACTION_SYSTEM_PROMPT,
+      user,
+      schemaName: RESUME_EXTRACTION_SCHEMA_NAME,
+      jsonSchema: RESUME_EXTRACTION_JSON_SCHEMA,
+      zodSchema: RawLlmResumeExtractionSchema,
+      ...(plugins ? { plugins } : {}),
+    });
+
+    const normalized = normalizeExtractedResume(data, {
+      sourceFilename: originalFilename,
+      sourceTextForRecall,
+    });
+
+    return { normalized, usage };
+  }
+
+  private rethrowExtractionError(context: string, error: unknown): never {
+    this.logger.error(
+      `Failed to extract ${context}: ${String(error)}`,
+      error instanceof Error ? error.stack : undefined,
+    );
+
+    if (error instanceof AiFatalError || error instanceof InvalidResumeFileError) {
+      const unrecoverableError = new UnrecoverableError(error.message);
+      unrecoverableError.cause = error;
+      throw unrecoverableError;
+    }
+
+    throw error;
   }
 
   @OnWorkerEvent('failed')

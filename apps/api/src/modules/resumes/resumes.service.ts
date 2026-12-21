@@ -77,12 +77,18 @@ export class ResumeService implements OnModuleDestroy {
   ) {}
 
   private getRenderQueueEvents(): QueueEvents {
-    this.renderQueueEvents ??= new QueueEvents(RENDER_QUEUE_NAME, {
-      connection: {
-        host: this.valkey.host,
-        port: this.valkey.port,
-      },
-    });
+    if (!this.renderQueueEvents) {
+      const events = new QueueEvents(RENDER_QUEUE_NAME, {
+        connection: {
+          host: this.valkey.host,
+          port: this.valkey.port,
+        },
+      });
+      events.on('error', (error: Error) => {
+        this.logger.error(`Render QueueEvents error: ${error.message}`, error.stack);
+      });
+      this.renderQueueEvents = events;
+    }
 
     return this.renderQueueEvents;
   }
@@ -434,7 +440,7 @@ export class ResumeService implements OnModuleDestroy {
     }
   }
 
-  private async renderEphemeralPdf(json: IResumeJson): Promise<Buffer> {
+  async renderEphemeralPdf(json: IResumeJson): Promise<Buffer> {
     const queueEvents = this.getRenderQueueEvents();
     await queueEvents.waitUntilReady();
 
@@ -481,14 +487,6 @@ export class ResumeService implements OnModuleDestroy {
     } finally {
       await job.remove().catch(() => undefined);
     }
-  }
-
-  renderGuestPdf(json: IResumeJson): Promise<Buffer> {
-    return this.renderEphemeralPdf(json);
-  }
-
-  renderPreviewPdf(json: IResumeJson): Promise<Buffer> {
-    return this.renderEphemeralPdf(json);
   }
 
   async renderPdf(resumeId: number, userId: number): Promise<ICreateRenderWorkerResponse> {

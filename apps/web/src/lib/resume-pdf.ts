@@ -35,13 +35,17 @@ export function triggerPdfBlobDownload(blob: Blob, resumeName?: string): void {
   }, 1000);
 }
 
-function stableStringify(value: unknown): string {
+export function stableStringify(value: unknown): string {
   if (value === null || typeof value === 'undefined') {
     return 'null';
   }
 
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return JSON.stringify(value);
+  }
+
   if (typeof value !== 'object') {
-    return JSON.stringify(value) ?? 'null';
+    return 'null';
   }
 
   if (value instanceof Date) {

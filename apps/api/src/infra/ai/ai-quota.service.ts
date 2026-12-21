@@ -1,6 +1,6 @@
 import { QuotaExceededError } from '@common/errors/quota-exceeded.error';
 import { getEffectivePlan } from '@common/utils/plan';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { type AiRun, AiRunKind, AiRunStatus, Plan, Prisma } from 'db';
 import { IAiUsageResponse } from 'shared';
 
@@ -8,8 +8,9 @@ import { PrismaService } from '@/infra/database/prisma.service';
 
 import type { IAiUsage } from './ai.service';
 
-const FREE_RUN_LIMIT = 10;
+const FREE_DAILY_RUN_LIMIT = 10;
 const PRO_DAILY_RUN_LIMIT = 100;
+const DAILY_RESUME_UPLOAD_LIMIT = 12;
 export const RESERVATION_TTL_MS = 15 * 60 * 1000;
 
 type DbType = PrismaService | Prisma.TransactionClient;
@@ -23,20 +24,12 @@ const startOfUtcDay = (now: Date) =>
 const nextUtcMidnight = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 
-const quotaFor = (plan: Plan, now: Date) =>
-  plan === Plan.PRO
-    ? {
-        limit: PRO_DAILY_RUN_LIMIT,
-        window: 'day' as const,
-        windowStart: startOfUtcDay(now),
-        resetsAt: nextUtcMidnight(now),
-      }
-    : {
-        limit: FREE_RUN_LIMIT,
-        window: 'lifetime' as const,
-        windowStart: null,
-        resetsAt: null,
-      };
+const analysisQuotaFor = (plan: Plan, now: Date) => ({
+  limit: plan === Plan.PRO ? PRO_DAILY_RUN_LIMIT : FREE_DAILY_RUN_LIMIT,
+  window: 'day' as const,
+  windowStart: startOfUtcDay(now),
+  resetsAt: nextUtcMidnight(now),
+});
 
 @Injectable()
 export class AiQuotaService {
@@ -60,11 +53,20 @@ export class AiQuotaService {
       select: { plan: true, planExpiresAt: true },
     });
     const plan = getEffectivePlan(user, now);
-    const { limit } = quotaFor(plan, now);
-    const used = await this.countUsed(tx, userId, plan, now);
+    const used = await this.countUsed(tx, userId, kind, now);
 
-    if (used >= limit) {
-      throw new QuotaExceededError();
+    if (kind === AiRunKind.RESUME_EXTRACTION) {
+      if (used >= DAILY_RESUME_UPLOAD_LIMIT) {
+        throw new HttpException(
+          'Daily resume upload limit reached. You can upload up to 12 resumes per UTC day.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    } else {
+      const { limit } = analysisQuotaFor(plan, now);
+      if (used >= limit) {
+        throw new QuotaExceededError();
+      }
     }
 
     return tx.aiRun.create({ data: { userId, kind } });
@@ -116,25 +118,26 @@ export class AiQuotaService {
     }
 
     const plan = getEffectivePlan(user, now);
-    const { limit, window, resetsAt } = quotaFor(plan, now);
+    const { limit, window, resetsAt } = analysisQuotaFor(plan, now);
 
     return {
       plan,
-      used: await this.countUsed(this.prisma, userId, plan, now),
+      used: await this.countUsed(this.prisma, userId, AiRunKind.RESUME_ANALYSIS, now),
       limit,
       window,
-      resetsAt: resetsAt?.toISOString() ?? null,
+      resetsAt: resetsAt.toISOString(),
     };
   }
 
-  private countUsed(db: DbType, userId: number, plan: Plan, now: Date): Promise<number> {
-    const { windowStart } = quotaFor(plan, now);
+  private countUsed(db: DbType, userId: number, kind: AiRunKind, now: Date): Promise<number> {
+    const windowStart = startOfUtcDay(now);
     const staleBefore = new Date(now.getTime() - RESERVATION_TTL_MS);
 
     return db.aiRun.count({
       where: {
         userId,
-        ...(windowStart && { createdAt: { gte: windowStart } }),
+        kind,
+        createdAt: { gte: windowStart },
         OR: [
           { status: AiRunStatus.SUCCEEDED },
           { status: AiRunStatus.RESERVED, createdAt: { gte: staleBefore } },

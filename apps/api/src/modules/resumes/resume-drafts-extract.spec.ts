@@ -1,7 +1,11 @@
 import { EXTRACT_RESUME_JOB_NAME } from '@common/constants';
-import { QuotaExceededError } from '@common/errors/quota-exceeded.error';
 import { HttpExceptionFilter } from '@common/filters/http-exception.filter';
-import { BadRequestException, type INestApplication } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  type INestApplication,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Queue } from 'bullmq';
 import { AiRunKind, Plan, ResumeDraft, ResumeExtractionStatus } from 'db';
@@ -301,13 +305,15 @@ describe('ResumeDraftsService.startExtraction', () => {
   });
 
   describe('quota enforcement', () => {
-    it('propagates QuotaExceededError before S3 upload, draft creation, or queue enqueue', async () => {
+    it('propagates 429 daily resume upload limit before S3 upload, draft creation, or queue enqueue', async () => {
       configureMockPdfPages(2);
-      reserve.mockRejectedValueOnce(new QuotaExceededError());
-
-      await expect(service.startExtraction(1, makeMulterFile())).rejects.toThrow(
-        QuotaExceededError,
+      const rateLimitError = new HttpException(
+        'Daily resume upload limit reached. You can upload up to 12 resumes per UTC day.',
+        HttpStatus.TOO_MANY_REQUESTS,
       );
+      reserve.mockRejectedValueOnce(rateLimitError);
+
+      await expect(service.startExtraction(1, makeMulterFile())).rejects.toThrow(rateLimitError);
 
       expect(withUserLock).toHaveBeenCalledWith(1, expect.any(Function));
       expect(reserve).toHaveBeenCalledWith(1, AiRunKind.RESUME_EXTRACTION, txMarker);
@@ -604,17 +610,22 @@ describe('ResumeDraftsController POST /resumes/drafts/extract', () => {
     });
   });
 
-  it('returns 402 with AI feature use limit reached problem details when QuotaExceededError is thrown', async () => {
-    startExtraction.mockRejectedValueOnce(new QuotaExceededError());
+  it('returns 429 with daily resume upload limit problem details when upload limit is reached', async () => {
+    startExtraction.mockRejectedValueOnce(
+      new HttpException(
+        'Daily resume upload limit reached. You can upload up to 12 resumes per UTC day.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      ),
+    );
 
     const res = await request(app.getHttpServer())
       .post('/resumes/drafts/extract')
       .attach('file', SAMPLE_PDF_BUFFER, { filename: 'resume.pdf', contentType: 'application/pdf' })
-      .expect(402);
+      .expect(429);
 
     expect(res.body).toMatchObject({
-      status: 402,
-      title: 'AI feature use limit reached',
+      status: 429,
+      title: 'Daily resume upload limit reached. You can upload up to 12 resumes per UTC day.',
       instance: '/resumes/drafts/extract',
     });
   });

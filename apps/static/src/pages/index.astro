@@ -73,10 +73,22 @@ const analysisExamples = [
 ] as const;
 
 const mobileImportHighlights = [
-  { label: "Phone and desktop", detail: "Edit any field without breaking margins" },
-  { label: "Import existing files", detail: "Pull PDF, DOCX, or image files into plain fields" },
-  { label: "Clean LaTeX PDF", detail: "Single-column, ATS-safe layout every time" },
-  { label: "Deleted after import", detail: "Uploaded files are wiped right away" },
+  {
+    label: "Phone and desktop",
+    detail: "Edit any field without breaking margins",
+  },
+  {
+    label: "Import existing files",
+    detail: "Pull PDF, DOCX, or image files into plain fields",
+  },
+  {
+    label: "Clean LaTeX PDF",
+    detail: "Single-column, ATS-safe layout every time",
+  },
+  {
+    label: "Deleted after import",
+    detail: "Uploaded files are wiped right away",
+  },
 ] as const;
 ---
 
@@ -91,7 +103,9 @@ const mobileImportHighlights = [
       class="mx-auto flex w-full max-w-6xl flex-col items-start gap-6 px-4 pt-10 pb-8 sm:px-6 md:pt-14 md:pb-10"
     >
       <div class="space-y-4">
-        <p class="font-mono text-xs font-medium tracking-tight text-muted-foreground">
+        <p
+          class="font-mono text-xs font-medium tracking-tight text-muted-foreground"
+        >
           Open-source, mobile-friendly resume builder
         </p>
         <h1
@@ -122,10 +136,10 @@ const mobileImportHighlights = [
             Create a free account
           </a>
         </div>
-        <p
-          class="font-mono text-xs tracking-tight text-muted-foreground"
-        >
-          No signup to try <span aria-hidden="true">·</span> Unlimited $0 PDFs{" "}
+        <p class="font-mono text-xs tracking-tight text-muted-foreground">
+          No signup to try <span aria-hidden="true">·</span> Unlimited $0 PDFs{
+            " "
+          }
           <span aria-hidden="true">·</span> MIT open-source{" "}
           <span aria-hidden="true">·</span> No AI training
         </p>
@@ -169,7 +183,10 @@ const mobileImportHighlights = [
             </p>
           </div>
 
-          <ul class="divide-y divide-border border-y border-border" aria-label="Sample writing checks">
+          <ul
+            class="divide-y divide-border border-y border-border"
+            aria-label="Sample writing checks"
+          >
             {
               mobileDiagnostics.map((item) => (
                 <li class="py-3">
@@ -181,7 +198,9 @@ const mobileImportHighlights = [
                       {item.excerpt}
                     </span>
                   </div>
-                  <p class="mt-1 text-xs text-muted-foreground [text-wrap:pretty]">{item.note}</p>
+                  <p class="mt-1 text-xs text-muted-foreground [text-wrap:pretty]">
+                    {item.note}
+                  </p>
                 </li>
               ))
             }
@@ -293,11 +312,15 @@ const mobileImportHighlights = [
               <div class="space-y-4 p-6">
                 <div class="h-4 w-40 rounded bg-muted/70"></div>
                 <div class="grid grid-cols-2 gap-3">
-                  <div class="h-9 rounded-md border border-border bg-muted/40"></div>
-                  <div class="h-9 rounded-md border border-border bg-muted/40"></div>
+                  <div class="h-9 rounded-md border border-border bg-muted/40">
+                  </div>
+                  <div class="h-9 rounded-md border border-border bg-muted/40">
+                  </div>
                 </div>
-                <div class="h-24 rounded-md border border-border bg-muted/40"></div>
-                <div class="h-24 rounded-md border border-border bg-muted/40"></div>
+                <div class="h-24 rounded-md border border-border bg-muted/40">
+                </div>
+                <div class="h-24 rounded-md border border-border bg-muted/40">
+                </div>
               </div>
               <div class="flex flex-col gap-4 bg-muted/15 p-6">
                 <div class="h-4 w-32 rounded bg-muted/70"></div>
@@ -305,7 +328,8 @@ const mobileImportHighlights = [
                   class="flex-1 rounded-md border border-border bg-card p-6 shadow-xs"
                 >
                   <div class="mx-auto h-4 w-44 rounded bg-muted/70"></div>
-                  <div class="mx-auto mt-2 h-2.5 w-64 rounded bg-muted/50"></div>
+                  <div class="mx-auto mt-2 h-2.5 w-64 rounded bg-muted/50">
+                  </div>
                   <div class="mt-6 space-y-2.5">
                     <div class="h-2.5 w-full rounded bg-muted/50"></div>
                     <div class="h-2.5 w-11/12 rounded bg-muted/50"></div>
@@ -355,7 +379,11 @@ const mobileImportHighlights = [
                 id="try-retry-btn"
                 class={buttonVariants({ variant: "outline", size: "lg" })}
               >
-                <Icon icon={RefreshIcon} className="size-4" aria-hidden="true" />
+                <Icon
+                  icon={RefreshIcon}
+                  className="size-4"
+                  aria-hidden="true"
+                />
                 Retry
               </button>
             </div>
@@ -545,7 +573,9 @@ const mobileImportHighlights = [
         <article
           class="grid overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-12"
         >
-          <div class="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-5">
+          <div
+            class="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-5"
+          >
             <div class="space-y-3">
               <p class="font-mono text-xs font-medium text-muted-foreground">
                 Built-in writing checks
@@ -553,7 +583,9 @@ const mobileImportHighlights = [
               <h3 class="font-heading text-xl font-semibold text-foreground">
                 Catch 16 common writing slips as you type
               </h3>
-              <p class="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
+              <p
+                class="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]"
+              >
                 Fill in six plain sections and Michikan turns them into a clean,
                 single-column LaTeX PDF behind the scenes, so you never fight a
                 margin or a line of code. As you write, 16 free checks flag
@@ -574,7 +606,9 @@ const mobileImportHighlights = [
           >
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs">
-                <thead class="border-b border-border bg-muted/40 font-mono text-muted-foreground">
+                <thead
+                  class="border-b border-border bg-muted/40 font-mono text-muted-foreground"
+                >
                   <tr>
                     <th class="px-4 py-3 font-medium">Check</th>
                     <th class="px-4 py-3 font-medium">What it catches</th>
@@ -623,14 +657,18 @@ const mobileImportHighlights = [
               <h3 class="font-heading text-xl font-semibold text-foreground">
                 Honest feedback based on r/EngineeringResumes
               </h3>
-              <p class="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
+              <p
+                class="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]"
+              >
                 Paste a resume into an AI chatbot and you get walls of polite
                 advice plus rewritten bullets that sound like a LinkedIn bot.
                 Michikan's optional complete analysis checks your bullets
-                against the <code class="font-mono text-xs text-foreground">r/EngineeringResumes</code>{" "}
-                wiki instead. It flags vague phrasing, missing results, and
-                skill mismatches, then lets you click any note to jump straight
-                to that line.
+                against the <code class="font-mono text-xs text-foreground"
+                  >r/EngineeringResumes</code
+                >{" "}
+                wiki instead. It flags vague phrasing, missing results, and skill
+                mismatches, then lets you click any note to jump straight to that
+                line.
               </p>
               <p class="text-sm font-medium text-foreground [text-wrap:pretty]">
                 You do the rewriting. Your resume still sounds like you, with
@@ -667,7 +705,9 @@ const mobileImportHighlights = [
               <h3 class="font-heading text-xl font-semibold text-foreground">
                 Tweak a bullet from your phone before you apply
               </h3>
-              <p class="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
+              <p
+                class="text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]"
+              >
                 Spot a role on the train or in bed? Open Michikan on your phone,
                 fix a line, and download a fresh PDF with your margins intact.
                 If you already have a resume, upload a PDF, DOCX, or image to
@@ -679,7 +719,9 @@ const mobileImportHighlights = [
               </p>
             </div>
 
-            <ul class="grid grid-cols-2 gap-x-5 gap-y-3 border-t border-border pt-5">
+            <ul
+              class="grid grid-cols-2 gap-x-5 gap-y-3 border-t border-border pt-5"
+            >
               {
                 mobileImportHighlights.map((item) => (
                   <li>
@@ -711,7 +753,7 @@ const mobileImportHighlights = [
         </h2>
         <p class="text-base text-muted-foreground [text-wrap:pretty]">
           Your resume stays yours, even if you just show up, grab a clean PDF,
-          and vanish. Upgrade only if you want more AI credits.
+          and vanish. Upgrade only if you want more daily AI analysis runs.
         </p>
       </div>
 
@@ -721,22 +763,27 @@ const mobileImportHighlights = [
           class="flex flex-col justify-between rounded-lg border border-primary/40 bg-card p-6 sm:p-8"
         >
           <div class="space-y-6">
-            <div class="flex items-baseline justify-between gap-4 border-b border-border pb-5">
+            <div
+              class="flex items-baseline justify-between gap-4 border-b border-border pb-5"
+            >
               <div>
                 <h3 class="font-heading text-xl font-semibold text-foreground">
                   Free
                 </h3>
-                <p class="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">
-                  Write, check, and export on phone or laptop. No credit card required.
+                <p
+                  class="mt-1 text-sm text-muted-foreground [text-wrap:pretty]"
+                >
+                  Write, check, and export on phone or laptop. No credit card
+                  required.
                 </p>
               </div>
               <div class="shrink-0 text-right">
-                <p class="font-mono text-2xl font-semibold text-foreground tabular-nums">
+                <p
+                  class="font-mono text-2xl font-semibold text-foreground tabular-nums"
+                >
                   $0
                 </p>
-                <p class="font-mono text-xs text-muted-foreground">
-                  forever
-                </p>
+                <p class="font-mono text-xs text-muted-foreground">forever</p>
               </div>
             </div>
 
@@ -763,7 +810,9 @@ const mobileImportHighlights = [
                   className="mt-0.5 size-4 shrink-0 text-lint-green"
                   aria-hidden="true"
                 />
-                <span>Unlimited built-in checks for 16 common writing slips</span>
+                <span
+                  >Unlimited built-in checks for 16 common writing slips</span
+                >
               </li>
               <li class="flex items-start gap-2.5">
                 <Icon
@@ -780,8 +829,7 @@ const mobileImportHighlights = [
                   aria-hidden="true"
                 />
                 <span class="tabular-nums">
-                  <strong>10 AI credits</strong> (for complete analyses or
-                  PDF/DOCX/image imports)
+                  <strong>10 AI analysis runs per UTC day</strong>
                 </span>
               </li>
             </ul>
@@ -806,18 +854,26 @@ const mobileImportHighlights = [
           class="flex flex-col justify-between rounded-lg border border-border bg-card p-6 sm:p-8"
         >
           <div class="space-y-6">
-            <div class="flex flex-col gap-2 border-b border-border pb-5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+            <div
+              class="flex flex-col gap-2 border-b border-border pb-5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+            >
               <div>
                 <h3 class="font-heading text-xl font-semibold text-foreground">
                   Pro
                 </h3>
-                <p class="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">
+                <p
+                  class="mt-1 text-sm text-muted-foreground [text-wrap:pretty]"
+                >
                   Optional upgrade for heavy job-hunting weeks
                 </p>
               </div>
               <div class="shrink-0 sm:text-right">
-                <p class="font-mono text-2xl font-semibold whitespace-nowrap text-foreground tabular-nums">
-                  $5 <span class="text-sm font-normal text-muted-foreground">USD / mo</span>
+                <p
+                  class="font-mono text-2xl font-semibold whitespace-nowrap text-foreground tabular-nums"
+                >
+                  $5 <span class="text-sm font-normal text-muted-foreground"
+                    >USD / mo</span
+                  >
                 </p>
                 <p class="font-mono text-xs text-muted-foreground">
                   + applicable taxes
@@ -841,8 +897,7 @@ const mobileImportHighlights = [
                   aria-hidden="true"
                 />
                 <span class="tabular-nums">
-                  <strong>100 AI credits per UTC day</strong> (analyses or
-                  imports)
+                  <strong>100 AI analysis runs per UTC day</strong>
                 </span>
               </li>
               <li class="flex items-start gap-2.5">
@@ -939,8 +994,7 @@ const mobileImportHighlights = [
               >
                 GitHub
               </a>
-              . Check how your resume is handled, fork it, or self-host your own
-              copy.
+              . Check how your resume is handled, fork it, or self-host your own copy.
             </p>
           </div>
 

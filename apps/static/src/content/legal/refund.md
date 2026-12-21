@@ -22,14 +22,14 @@ You can cancel your Pro subscription at any time—no email or approval required
 When you cancel:
 
 - **No further charges:** Your subscription will not renew on the next billing date.
-- **Access through period end:** You keep full Pro access (100 AI runs per UTC day) until the end of your current paid billing period.
+- **Access through period end:** You keep full Pro access (100 AI analysis runs per UTC day) until the end of your current paid billing period.
 - **No data loss:** Once your paid period ends, your account reverts to the **Free** plan. Your resumes, rendered PDFs, and job application tracker records remain intact.
 
 If you have trouble accessing the billing portal, email [support@michikan.dev](mailto:support@michikan.dev) and we will help cancel your subscription.
 
 ## 3. Refund Eligibility
 
-Because Michikan includes a Free tier with 10 lifetime AI runs so you can evaluate the product before upgrading, refunds are reviewed on a **case-by-case basis**.
+Because Michikan includes a Free tier with 10 AI analysis runs per UTC day so you can evaluate the product before upgrading, refunds are reviewed on a **case-by-case basis**.
 
 To be considered for a refund, you must submit your request within **7 days** of the billing date. Common situations where we approve refunds include:
 

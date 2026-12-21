@@ -45,6 +45,7 @@ function PdfPageCanvas({
   onRenderError,
 }: IPdfPageCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const activeRenderTaskRef = useRef<pdfjsLib.RenderTask | null>(null);
   const onRenderErrorRef = useRef(onRenderError);
 
   useEffect(() => {
@@ -56,13 +57,26 @@ function PdfPageCanvas({
       return;
     }
 
-    let cancelled = false;
-    let renderTask: pdfjsLib.RenderTask | null = null;
+    const controller = new AbortController();
+    const isAborted = () => controller.signal.aborted;
 
     const renderPage = async () => {
       try {
+        const previousTask = activeRenderTaskRef.current;
+        if (previousTask) {
+          previousTask.cancel();
+          await previousTask.promise.catch(() => undefined);
+          if (activeRenderTaskRef.current === previousTask) {
+            activeRenderTaskRef.current = null;
+          }
+        }
+
+        if (isAborted()) {
+          return;
+        }
+
         const page = await doc.getPage(pageNumber);
-        if (cancelled) {
+        if (isAborted()) {
           return;
         }
 
@@ -81,15 +95,19 @@ function PdfPageCanvas({
         canvas.style.width = `${Math.floor(viewport.width)}px`;
         canvas.style.height = `${Math.floor(viewport.height)}px`;
 
-        renderTask = page.render({
+        const renderTask = page.render({
           canvas,
           viewport,
           transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
         });
+        activeRenderTaskRef.current = renderTask;
 
         await renderTask.promise;
+        if (activeRenderTaskRef.current === renderTask) {
+          activeRenderTaskRef.current = null;
+        }
       } catch (error) {
-        if (cancelled || isRenderingCancelledError(error)) {
+        if (isAborted() || isRenderingCancelledError(error)) {
           return;
         }
 
@@ -102,8 +120,8 @@ function PdfPageCanvas({
     void renderPage();
 
     return () => {
-      cancelled = true;
-      renderTask?.cancel();
+      controller.abort();
+      activeRenderTaskRef.current?.cancel();
     };
   }, [availableWidth, doc, pageNumber, zoom]);
 
@@ -158,7 +176,7 @@ export default function ResumePdfViewer({
     };
 
     const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
+      const entry = entries.at(0);
       if (!entry) {
         return;
       }
@@ -174,20 +192,21 @@ export default function ResumePdfViewer({
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const isAborted = () => controller.signal.aborted;
     let loadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null;
     let loadedDoc: pdfjsLib.PDFDocumentProxy | null = null;
 
     const loadDocument = async () => {
       try {
         const buffer = await blob.arrayBuffer();
-        if (cancelled) {
+        if (isAborted()) {
           return;
         }
 
         loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
         const doc = await loadingTask.promise;
-        if (cancelled) {
+        if (isAborted()) {
           await loadingTask.destroy().catch(() => undefined);
           return;
         }
@@ -196,7 +215,7 @@ export default function ResumePdfViewer({
         setDocState({ blob, doc });
         onLoadNumPagesRef.current(doc.numPages);
       } catch (error) {
-        if (cancelled) {
+        if (isAborted()) {
           return;
         }
 
@@ -211,7 +230,7 @@ export default function ResumePdfViewer({
     void loadDocument();
 
     return () => {
-      cancelled = true;
+      controller.abort();
       const taskToDestroy = loadedDoc?.loadingTask ?? loadingTask;
       if (taskToDestroy) {
         void taskToDestroy.destroy().catch(() => undefined);

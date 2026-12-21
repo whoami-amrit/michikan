@@ -70,7 +70,11 @@ const navLinkClass =
         )}
       >
         <span>GitHub</span>
-        <Icon icon={ArrowUpRight01Icon} className="size-3.5" aria-hidden="true" />
+        <Icon
+          icon={ArrowUpRight01Icon}
+          className="size-3.5"
+          aria-hidden="true"
+        />
       </a>
     </div>
 
@@ -198,7 +202,12 @@ const navLinkClass =
   (() => {
     const btn = document.getElementById("theme-switcher");
     if (!btn) return;
-    const saved = localStorage.getItem("theme");
+    let saved = null;
+    try {
+      saved = localStorage.getItem("theme");
+    } catch {
+      saved = null;
+    }
     const pref =
       saved === "light" || saved === "dark" || saved === "system"
         ? saved
@@ -233,8 +242,24 @@ const navLinkClass =
     dark: "Theme: Dark",
   };
 
+  const readSavedTheme = (): string | null => {
+    try {
+      return localStorage.getItem("theme");
+    } catch {
+      return null;
+    }
+  };
+
+  const writeSavedTheme = (preference: ThemePreference) => {
+    try {
+      localStorage.setItem("theme", preference);
+    } catch {
+      return;
+    }
+  };
+
   const button = document.getElementById("theme-switcher");
-  const savedTheme = localStorage.getItem("theme");
+  const savedTheme = readSavedTheme();
   const matchedIndex = themes.findIndex((item) => item === savedTheme);
   let selectedIndex = matchedIndex === -1 ? 0 : matchedIndex;
 
@@ -248,7 +273,7 @@ const navLinkClass =
   const applyTheme = (preference: ThemePreference) => {
     const resolved = resolveTheme(preference);
     document.documentElement.classList.toggle("dark", resolved === "dark");
-    localStorage.setItem("theme", preference);
+    writeSavedTheme(preference);
 
     if (!button) return;
     for (const element of button.children) {

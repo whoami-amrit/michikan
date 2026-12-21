@@ -2,32 +2,16 @@ import { FileUploadIcon } from '@hugeicons/core-free-icons';
 import { isHTTPError } from 'ky';
 import { type DragEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { IAiUsageResponse, IExtractResumeDraftResponse, IProblemDetails } from 'shared';
-import useSWR, { useSWRConfig } from 'swr';
+import type { IExtractResumeDraftResponse, IProblemDetails } from 'shared';
+import { useSWRConfig } from 'swr';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
-import { HttpStatus } from '@/lib/constants';
 import { ACCEPTED_RESUME_INPUT, validateResumeUploadFile } from '@/lib/resume-form';
 import { api, cn, getErrorToastContent } from '@/lib/utils';
-
-const AI_USAGE_KEY = '/users/me/ai-usage';
-
-const getImportUsageSummary = (usage: IAiUsageResponse) => {
-  const left = Math.max(usage.limit - usage.used, 0);
-  if (left === 0) {
-    return usage.resetsAt
-      ? `No AI runs left · resets ${new Date(usage.resetsAt).toLocaleString()}`
-      : `0 of ${usage.limit} free AI runs left`;
-  }
-
-  return usage.window === 'lifetime'
-    ? `Uses 1 AI run · ${left} of ${usage.limit} free runs left`
-    : `Uses 1 AI run · ${left} / ${usage.limit} left today`;
-};
 
 export function ImportResumeCard() {
   const navigate = useNavigate();
@@ -35,13 +19,6 @@ export function ImportResumeCard() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-
-  const { data: usage } = useSWR<IAiUsageResponse>(AI_USAGE_KEY, {
-    fetcher: () => api.get(AI_USAGE_KEY).json<IAiUsageResponse>(),
-    shouldRetryOnError: false,
-  });
-
-  const isQuotaExhausted = usage ? usage.used >= usage.limit : false;
 
   const openFilePicker = () => {
     if (!isUploading) {
@@ -74,24 +51,19 @@ export function ImportResumeCard() {
         .json<IExtractResumeDraftResponse>();
 
       void globalMutate('/resumes/drafts');
-      void globalMutate(AI_USAGE_KEY);
       void navigate(`/resumes/drafts/${response.draft.id}`, {
         state: { initialDraft: response.draft },
       });
     } catch (error) {
-      if (
-        isHTTPError(error) &&
-        (error.response.status === HttpStatus.PAYMENT_REQUIRED || error.response.status === 429)
-      ) {
+      if (isHTTPError(error) && error.response.status === 429) {
         const problem = error.data as IProblemDetails | undefined;
         const content = getErrorToastContent(error);
-        void globalMutate(AI_USAGE_KEY);
         toast.add({
           type: 'error',
-          title: problem?.title ?? 'AI quota reached',
+          title: problem?.title ?? 'Daily upload limit reached',
           description: problem?.detail
             ? content.description
-            : 'You have reached your AI run limit. You can still start from scratch below.',
+            : 'You can upload up to 12 resumes per UTC day. You can still start from scratch below.',
         });
         return;
       }
@@ -208,17 +180,9 @@ export function ImportResumeCard() {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
-          <span
-            className={cn(
-              'tabular-nums',
-              isQuotaExhausted && 'font-medium text-amber-700 dark:text-amber-400',
-            )}
-          >
-            {usage ? getImportUsageSummary(usage) : 'Uses 1 AI run'}
-          </span>
-          <span>Files are never used for AI training</span>
-        </div>
+        <p className="px-1 text-right text-xs text-muted-foreground">
+          Files are never used for AI training
+        </p>
       </CardContent>
     </Card>
   );

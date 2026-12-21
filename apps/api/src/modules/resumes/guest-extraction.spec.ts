@@ -24,16 +24,19 @@ import type { S3Service } from '@/infra/storage/s3.service';
 
 import { ExtractResumeProcessor } from './extraction/extract-resume.processor';
 import { GuestExtractionService } from './extraction/guest-extraction.service';
-import {
-  GUEST_EXTRACT_JOB_TTL_SECONDS,
-  GUEST_EXTRACT_RATE_LIMIT,
-  GUEST_EXTRACT_RATE_WINDOW_SECONDS,
-  GuestExtractionStore,
-} from './extraction/guest-extraction.store';
+import { GuestExtractionStore } from './extraction/guest-extraction.store';
 import { type IPdfDocumentProxy, setPdfJsLoaderForTesting } from './extraction/pdf-helper';
 import type { ExtractQueueJobData, IExtractGuestResumeJobData } from './extraction/types';
 import { ResumeController } from './resumes.controller';
 import { ResumeService } from './resumes.service';
+
+const GUEST_EXTRACT_RATE_LIMIT = 3;
+const GUEST_EXTRACT_RATE_WINDOW_SECONDS = 24 * 60 * 60;
+const GUEST_EXTRACT_JOB_TTL_SECONDS = 15 * 60;
+
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
 
 const SAMPLE_PDF_BUFFER = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
 
@@ -46,7 +49,7 @@ function makeMulterFile(overrides: Partial<Express.Multer.File> = {}): Express.M
     mimetype: 'application/pdf',
     size: buffer.length,
     buffer,
-    stream: undefined as unknown as Express.Multer.File['stream'],
+    stream: asStub<Express.Multer.File['stream']>(undefined),
     destination: '',
     filename: '',
     path: '',
@@ -114,7 +117,7 @@ function createFakeRedisClient() {
 describe('GuestExtractionStore', () => {
   it('enforces per-IP rate limits with 24h TTL and refunds cleanly', async () => {
     const redis = createFakeRedisClient();
-    const queue = { client: Promise.resolve(redis) } as unknown as Queue<ExtractQueueJobData>;
+    const queue = asStub<Queue<ExtractQueueJobData>>({ client: Promise.resolve(redis) });
     const store = new GuestExtractionStore(queue);
 
     for (let i = 0; i < GUEST_EXTRACT_RATE_LIMIT; i += 1) {
@@ -128,6 +131,7 @@ describe('GuestExtractionStore', () => {
 
     await expect(store.reserveRateLimit('203.0.113.10')).rejects.toMatchObject({
       status: HttpStatus.TOO_MANY_REQUESTS,
+      message: 'Guest import limit reached. Create a free account for 12 daily resume uploads.',
     });
 
     await store.releaseRateLimit('203.0.113.10');
@@ -136,7 +140,7 @@ describe('GuestExtractionStore', () => {
 
   it('stores, updates, validates, and deletes ephemeral job records', async () => {
     const redis = createFakeRedisClient();
-    const queue = { client: Promise.resolve(redis) } as unknown as Queue<ExtractQueueJobData>;
+    const queue = asStub<Queue<ExtractQueueJobData>>({ client: Promise.resolve(redis) });
     const store = new GuestExtractionStore(queue);
 
     expect(await store.getJob('short')).toBeNull();
@@ -188,14 +192,14 @@ describe('GuestExtractionService', () => {
     deleteObject = jest.fn().mockResolvedValue(undefined);
     queueAdd = jest.fn().mockResolvedValue({ id: 'bull-guest-1' });
 
-    const queue = {
+    const queue = asStub<Queue<ExtractQueueJobData>>({
       add: queueAdd,
       client: Promise.resolve(redis),
-    } as unknown as Queue<ExtractQueueJobData>;
+    });
 
     store = new GuestExtractionStore(queue);
     service = new GuestExtractionService(
-      { uploadBuffer, deleteObject } as unknown as S3Service,
+      asStub<S3Service>({ uploadBuffer, deleteObject }),
       queue,
       store,
     );
@@ -307,8 +311,8 @@ describe('ResumeController guest extraction endpoints', () => {
       'getGuestExtraction',
     )?.value as ((...args: never[]) => unknown) | undefined;
 
-    expect(postHandler).toBeDefined();
-    expect(getHandler).toBeDefined();
+    expect(typeof postHandler).toBe('function');
+    expect(typeof getHandler).toBe('function');
     expect(reflector.get<boolean>(PUBLIC_ACCESS_TAG, postHandler!)).toBe(true);
     expect(reflector.get<boolean>(PUBLIC_ACCESS_TAG, getHandler!)).toBe(true);
   });
@@ -344,10 +348,11 @@ describe('ResumeController guest extraction endpoints', () => {
       new HttpException('Guest import limit reached.', HttpStatus.TOO_MANY_REQUESTS),
     );
 
-    await request(app.getHttpServer())
+    const res = await request(app.getHttpServer())
       .post('/resumes/guest/extract')
       .attach('file', SAMPLE_PDF_BUFFER, 'resume.pdf')
       .expect(429);
+    expect(res.status).toBe(429);
   });
 
   it('GET /resumes/guest/extract/:jobId returns job state and 404 when missing', async () => {
@@ -393,7 +398,7 @@ describe('ExtractResumeProcessor guest extraction', () => {
     getObjectBuffer = jest.fn().mockResolvedValue(SAMPLE_PDF_BUFFER);
     deleteObject = jest.fn().mockResolvedValue(undefined);
 
-    const queue = { client: Promise.resolve(redis) } as unknown as Queue<ExtractQueueJobData>;
+    const queue = asStub<Queue<ExtractQueueJobData>>({ client: Promise.resolve(redis) });
     store = new GuestExtractionStore(queue);
 
     const aiCfg: IAIConfig = {
@@ -402,10 +407,10 @@ describe('ExtractResumeProcessor guest extraction', () => {
     };
 
     processor = new ExtractResumeProcessor(
-      { generateJson } as unknown as AiService,
+      asStub<AiService>({ generateJson }),
       {} as PrismaService,
       {} as AiQuotaService,
-      { getObjectBuffer, deleteObject } as unknown as S3Service,
+      asStub<S3Service>({ getObjectBuffer, deleteObject }),
       aiCfg,
       store,
     );
@@ -455,7 +460,7 @@ describe('ExtractResumeProcessor guest extraction', () => {
       },
     });
 
-    const job = {
+    const job = asStub<Job<IExtractGuestResumeJobData>>({
       name: EXTRACT_GUEST_RESUME_JOB_NAME,
       data: {
         jobId,
@@ -466,7 +471,7 @@ describe('ExtractResumeProcessor guest extraction', () => {
       },
       opts: { attempts: 2 },
       attemptsMade: 1,
-    } as unknown as Job<IExtractGuestResumeJobData>;
+    });
 
     await processor.process(job);
 
@@ -491,7 +496,7 @@ describe('ExtractResumeProcessor guest extraction', () => {
       sourceFilename: 'alex-resume.pdf',
     });
 
-    const job = {
+    const job = asStub<Job<IExtractGuestResumeJobData>>({
       name: EXTRACT_GUEST_RESUME_JOB_NAME,
       data: {
         jobId,
@@ -502,7 +507,7 @@ describe('ExtractResumeProcessor guest extraction', () => {
       },
       opts: { attempts: 2 },
       attemptsMade: 1,
-    } as unknown as Job<IExtractGuestResumeJobData>;
+    });
 
     const fatalError = new UnrecoverableError('Provider down');
     fatalError.cause = new AiFatalError('Credits exhausted', 'credits');
