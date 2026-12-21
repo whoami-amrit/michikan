@@ -101,7 +101,7 @@ function UpgradePlanItem() {
         <ItemDescription
           className={cn('text-xs', isLowUsage && 'text-amber-600/90 dark:text-amber-400/90')}
         >
-          {left} of {usage.limit} free runs left
+          {left} of {usage.limit} daily runs left
         </ItemDescription>
       </ItemContent>
       <ItemMedia

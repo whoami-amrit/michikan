@@ -1,40 +1,65 @@
 ---
 import "../styles/global.css";
-import { Heart, Mail } from "lucide-react";
+import { Mail01Icon } from "@hugeicons/core-free-icons";
+import MarginGridBackdrop from "@/components/site/margin-grid-backdrop.astro";
+import { Icon } from "@/components/ui/icon";
 
 interface Props {
   title?: string;
   description?: string;
+  ogType?: "website" | "article";
 }
 
 const {
-  title = "Michikan | Build resumes, analyse wording, and track applications",
-  description = "Build ATS-friendly LaTeX resumes, catch weak bullets with live linting and AI analysis, and track every application in one place.",
+  title = "Michikan | Edit a clean LaTeX resume on your phone for $0",
+  description = "Edit your resume on your phone and export clean single-column LaTeX PDFs for $0. Catch 16 writing slips free and check bullets against r/EngineeringResumes.",
+  ogType = "website",
 } = Astro.props;
 
+const canonicalUrl = new URL(
+  Astro.url.pathname,
+  Astro.site ?? "https://michikan.dev",
+).toString();
 const year = new Date().getFullYear();
+
+const footerLinkClass =
+  "inline-flex items-center gap-2 rounded-sm px-1 -mx-1 py-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonicalUrl} />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content="Michikan" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
     <script is:inline>
       const getTheme = () => {
-        let localTheme;
+        let localTheme = "system";
 
-        if (
-          typeof localStorage !== "undefined" &&
-          localStorage.getItem("theme")
-        ) {
-          localTheme = localStorage.getItem("theme");
-        } else {
-          localStorage.setItem("theme", "system");
+        try {
+          const saved =
+            typeof localStorage !== "undefined"
+              ? localStorage.getItem("theme")
+              : null;
+          if (saved) {
+            localTheme = saved;
+          } else if (typeof localStorage !== "undefined") {
+            localStorage.setItem("theme", "system");
+          }
+        } catch {
+          localTheme = "system";
         }
 
         if (localTheme === "system") {
@@ -47,89 +72,69 @@ const year = new Date().getFullYear();
       };
 
       const theme = getTheme();
-      if (theme === "dark") {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
+      document.documentElement.classList.toggle("dark", theme === "dark");
     </script>
   </head>
-  <body class="h-screen flex-col flex">
+  <body
+    class="flex min-h-screen flex-col bg-background text-foreground antialiased"
+  >
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
+    >
+      Skip to main content
+    </a>
+    <MarginGridBackdrop />
     <slot />
     <footer
-      class="w-full border-t bg-background py-12 text-sm text-muted-foreground"
+      class="relative z-10 w-full border-t border-border bg-background py-12 text-sm text-muted-foreground"
     >
       <div
-        class="max-w-6xl mx-auto flex flex-col items-center sm:items-start justify-between gap-4 px-6 sm:flex-row"
+        class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-6 sm:flex-row sm:items-start"
       >
-        <div class="flex flex-col gap-2 items-center sm:items-start">
-          <p class="flex items-center gap-1.5 font-medium text-foreground">
-            Built with{" "}
-            <Heart
-              className="size-4 fill-red-500 text-red-500 animate-pulse"
-            />{" "}
-            and care by{" "}
-            <span
-              class="font-semibold underline underline-offset-4 decoration-primary/30"
-            >
-              Amrit
-            </span>
+        <div class="flex flex-col items-center gap-1.5 sm:items-start">
+          <p class="font-medium text-foreground [text-wrap:pretty]">
+            Michikan — Open-source (MIT), built by Amrit Kashyap
           </p>
           <p class="text-xs">
-            © {year} Amrit Kashyap (Michikan). All rights reserved.
+            © {year} Amrit Kashyap · Released under the MIT License.
           </p>
         </div>
 
-        <div class="flex flex-col items-center gap-4 sm:items-end">
-          <div
-            class="flex flex-wrap items-center justify-center gap-4 sm:gap-6"
+        <div class="flex flex-col items-center gap-2 sm:items-end">
+          <nav
+            aria-label="Footer navigation"
+            class="flex flex-wrap items-center justify-center gap-x-5 gap-y-1"
           >
-            <a
-              href="/terms"
-              class="transition-colors hover:text-accent-foreground"
-            >
-              Terms
-            </a>
-            <a
-              href="/privacy"
-              class="transition-colors hover:text-accent-foreground"
-            >
-              Privacy
-            </a>
-            <a
-              href="/refund"
-              class="transition-colors hover:text-accent-foreground"
-            >
-              Refund Policy
-            </a>
-          </div>
+            <a href="/#pricing" class={footerLinkClass}>Pricing</a>
+            <a href="/blog" class={footerLinkClass}>Blog</a>
+            <a href="/terms" class={footerLinkClass}>Terms</a>
+            <a href="/privacy" class={footerLinkClass}>Privacy</a>
+            <a href="/refund" class={footerLinkClass}>Refund Policy</a>
+          </nav>
 
-          <div class="flex items-center gap-4 sm:gap-6">
+          <div class="flex items-center gap-x-5">
             <a
-              href="https://github.com/whoami-amrit"
+              href="https://github.com/whoami-amrit/michikan"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="GitHub Profile"
-              class="flex items-center gap-2 transition-colors hover:text-accent-foreground hover:fill-foreground fill-muted-foreground"
+              class={footerLinkClass}
             >
               <svg
-                class="size-4"
-                role="img"
+                class="size-4 fill-current"
+                aria-hidden="true"
                 viewBox="0 0 24 24"
                 xmlns="http://www.w3.org/2000/svg"
-                ><title>GitHub</title><path
-                  d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
-                ></path></svg
               >
+                <path
+                  d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+                ></path>
+              </svg>
               <span>GitHub</span>
             </a>
 
-            <a
-              href="mailto:support@michikan.dev"
-              aria-label="Send Email"
-              class="flex items-center gap-2 transition-colors hover:text-accent-foreground"
-            >
-              <Mail className="size-4" />
+            <a href="mailto:support@michikan.dev" class={footerLinkClass}>
+              <Icon icon={Mail01Icon} className="size-4" aria-hidden="true" />
               <span>Email</span>
             </a>
           </div>

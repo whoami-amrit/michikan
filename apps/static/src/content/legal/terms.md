@@ -40,10 +40,10 @@ You may not share a single account across multiple individuals or create multipl
 
 Michikan offers two hosted plans:
 
-| Plan     | Price                                  | Included Allowance                                                                                                                                                                                                                                                                               |
-| :------- | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Free** | $0                                     | Unlimited structured resumes, unlimited LaTeX PDF exports, unlimited live in-editor linting, full job application tracker, **10 lifetime AI runs** (shared across AI resume analysis and AI resume import), and optional automatic resume analysis on save (off by default in Account settings). |
-| **Pro**  | $5 USD / month (plus applicable taxes) | Everything in Free, up to **100 AI runs per UTC day** (shared across AI resume analysis and AI resume import), and automatic resume analysis on save enabled by default upon upgrading (toggleable anytime in Account settings).                                                                 |
+| Plan     | Price                                  | Included Allowance                                                                                                                                                                                                                                                     |
+| :------- | :------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Free** | $0                                     | Unlimited structured resumes, unlimited LaTeX PDF exports, unlimited live in-editor linting, full job application tracker, AI resume import, **10 AI analysis runs per UTC day**, and optional automatic resume analysis on save (off by default in Account settings). |
+| **Pro**  | $5 USD / month (plus applicable taxes) | Everything in Free, up to **100 AI analysis runs per UTC day**, and automatic resume analysis on save enabled by default upon upgrading (toggleable anytime in Account settings).                                                                                      |
 
 All paid subscriptions are processed by **Dodo Payments**, which acts as our **Merchant of Record**. When you upgrade to Pro:
 
@@ -68,7 +68,7 @@ Michikan uses third-party AI models (accessed via OpenRouter and OpenAI with pro
 
 - **AI outputs may contain errors.** Extracted fields, scores, and wording suggestions can be inaccurate, incomplete, or unsuitable for a specific role or region. You are solely responsible for reviewing and verifying every resume before sending it to an employer.
 - **No hiring guarantee.** Michikan is a productivity and writing tool. We do not guarantee ATS parsing outcomes, recruiter responses, interviews, or job offers.
-- **Usage allowances.** AI runs are subject to the Free or Pro limits listed above. Failed runs caused by provider or system errors are not intended to count against your quota.
+- **Usage allowances.** AI analysis runs are subject to the Free or Pro limits listed above. Failed runs caused by provider or system errors are not intended to count against your quota.
 
 ## 8. Acceptable Use
 
@@ -127,6 +127,6 @@ We may update these Terms from time to time. When we do, we will update the "Las
 
 Questions about these Terms can be sent to:
 
-**Amrit Kashyap (Michikan)**
-Email: [support@michikan.dev](mailto:support@michikan.dev)
-Website: [https://www.michikan.dev](https://www.michikan.dev)
+- **Amrit Kashyap (Michikan)**
+- Email: [support@michikan.dev](mailto:support@michikan.dev)
+- Website: [https://www.michikan.dev](https://www.michikan.dev)

@@ -3,12 +3,21 @@ import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
-function isTypesetScrollWrapper(node) {
+function isTypesetTableBlock(node) {
   if (node?.type !== "element" || node.tagName !== "div") return false;
   const className = node.properties?.className;
-  if (Array.isArray(className)) return className.includes("typeset-scroll");
+  if (Array.isArray(className)) {
+    return (
+      className.includes("typeset-scroll") ||
+      className.includes("typeset-table-block")
+    );
+  }
   if (typeof className === "string") {
-    return className.split(/\s+/).includes("typeset-scroll");
+    const classes = className.split(/\s+/);
+    return (
+      classes.includes("typeset-scroll") ||
+      classes.includes("typeset-table-block")
+    );
   }
   return false;
 }
@@ -18,14 +27,35 @@ const satteriWrapTablesPlugin = {
   element: {
     filter: ["table"],
     visit(node, ctx) {
-      if (isTypesetScrollWrapper(ctx.parent(node))) {
+      if (isTypesetTableBlock(ctx.parent(node))) {
         return;
       }
-      ctx.wrapNode(node, {
+      ctx.replaceNode(node, {
         type: "element",
         tagName: "div",
-        properties: { className: ["typeset-scroll"] },
-        children: [],
+        properties: { className: ["typeset-table-block"] },
+        children: [
+          {
+            type: "element",
+            tagName: "p",
+            properties: {
+              className: ["typeset-table-hint"],
+              "aria-hidden": "true",
+            },
+            children: [{ type: "text", value: "Scroll table horizontally →" }],
+          },
+          {
+            type: "element",
+            tagName: "div",
+            properties: {
+              className: ["typeset-scroll"],
+              tabindex: "0",
+              role: "region",
+              "aria-label": "Scrollable table",
+            },
+            children: [node],
+          },
+        ],
       });
     },
   },
@@ -50,6 +80,7 @@ function wrapMarkdownTables() {
 
 // https://astro.build/config
 export default defineConfig({
+  site: "https://www.michikan.dev",
   integrations: [react(), wrapMarkdownTables()],
 
   vite: {

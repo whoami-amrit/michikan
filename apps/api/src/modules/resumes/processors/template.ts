@@ -1,6 +1,14 @@
 import escapeLatex from 'escape-latex';
 import { IResumeJson } from 'shared';
 
+const escapeLatexHrefUrl = (url: string): string =>
+  url
+    .replace(/\\/g, '%5C')
+    .replace(/\{/g, '%7B')
+    .replace(/\}/g, '%7D')
+    .replace(/%/g, '\\%')
+    .replace(/#/g, '\\#');
+
 const getPublicProfileUrlLabel = (url: string) => {
   if (!url) {
     return '';
@@ -8,7 +16,7 @@ const getPublicProfileUrlLabel = (url: string) => {
 
   const { hostname, pathname } = new URL(url);
 
-  return `${hostname.replace('www.', '')}${pathname}`;
+  return escapeLatex(`${hostname.replace('www.', '')}${pathname}`);
 };
 
 const formatDate = (date: string) => {
@@ -25,58 +33,7 @@ const formatHighlights = (highlights: string) => {
   return highlights.split('\n').filter((highlight) => !!highlight);
 };
 
-type ExperienceEntry = NonNullable<IResumeJson['experience']>[number];
-type EducationEntry = NonNullable<IResumeJson['education']>[number];
-
-const parseDateTimestamp = (date?: string): number => {
-  if (!date) {
-    return -Infinity;
-  }
-
-  const parsed = Date.parse(date);
-  return Number.isNaN(parsed) ? -Infinity : parsed;
-};
-
-const compareTimestampsDesc = (a: number, b: number): number => {
-  if (a === b) {
-    return 0;
-  }
-
-  return b > a ? 1 : -1;
-};
-
-const isCurrentExperience = (entry: ExperienceEntry): boolean => !entry.endDate?.trim();
-
-const compareExperienceDesc = (a: ExperienceEntry, b: ExperienceEntry): number => {
-  const aCurrent = isCurrentExperience(a);
-  const bCurrent = isCurrentExperience(b);
-
-  if (aCurrent !== bCurrent) {
-    return aCurrent ? -1 : 1;
-  }
-
-  if (aCurrent && bCurrent) {
-    return compareTimestampsDesc(parseDateTimestamp(a.startDate), parseDateTimestamp(b.startDate));
-  }
-
-  const endDateDiff = compareTimestampsDesc(
-    parseDateTimestamp(a.endDate),
-    parseDateTimestamp(b.endDate),
-  );
-  if (endDateDiff !== 0) {
-    return endDateDiff;
-  }
-
-  return compareTimestampsDesc(parseDateTimestamp(a.startDate), parseDateTimestamp(b.startDate));
-};
-
-const compareEducationDesc = (a: EducationEntry, b: EducationEntry): number =>
-  compareTimestampsDesc(parseDateTimestamp(a.graduationDate), parseDateTimestamp(b.graduationDate));
-
 export const getResumeTex = (data: IResumeJson) => {
-  const sortedExperience = data.experience ? [...data.experience].sort(compareExperienceDesc) : [];
-  const sortedEducation = data.education ? [...data.education].sort(compareEducationDesc) : [];
-
   return String.raw`
 \documentclass[11pt]{article}       % set main text size
 \usepackage[letterpaper,                % set paper size to letterpaper. change to a4paper for resumes outside of North America
@@ -115,7 +72,7 @@ right=0.5in]{geometry}              % specify right page margin
 \vspace{5pt}
 
 % contact information
-\centerline{\href{mailto:${data.personalInfo.email}}{${data.personalInfo.email}} ${data.personalInfo.github ? String.raw`| \href{${data.personalInfo.github}}{${getPublicProfileUrlLabel(data.personalInfo.github)}}` : ''} ${data.personalInfo.portfolio ? String.raw`| \href{${data.personalInfo.portfolio}}{${getPublicProfileUrlLabel(data.personalInfo.portfolio)}}` : ''} ${data.personalInfo.phone ? String.raw`| ${data.personalInfo.phone}` : ''}}
+\centerline{\href{mailto:${escapeLatexHrefUrl(data.personalInfo.email)}}{${escapeLatex(data.personalInfo.email)}} ${data.personalInfo.github ? String.raw`| \href{${escapeLatexHrefUrl(data.personalInfo.github)}}{${getPublicProfileUrlLabel(data.personalInfo.github)}}` : ''} ${data.personalInfo.portfolio ? String.raw`| \href{${escapeLatexHrefUrl(data.personalInfo.portfolio)}}{${getPublicProfileUrlLabel(data.personalInfo.portfolio)}}` : ''} ${data.personalInfo.phone ? String.raw`| ${escapeLatex(data.personalInfo.phone)}` : ''}}
 
 \vspace{-10pt}
 
@@ -144,10 +101,10 @@ ${data.skills.map((skill) => String.raw`\textbf{${escapeLatex(skill.category)}:}
 
 % experience section
 ${
-  sortedExperience.length
+  data.experience?.length
     ? String.raw`
 \section*{Experience}
-${sortedExperience
+${data.experience
   .map(
     (exp) => String.raw`
 \textbf{${escapeLatex(exp.title)},} {${escapeLatex(exp.company)}} ${exp.location ? `-- ${escapeLatex(exp.location)}` : ''} \hfill ${formatDate(exp.startDate)} -- ${exp.endDate ? formatDate(exp.endDate) : 'Present'} \\
@@ -173,7 +130,7 @@ ${
 ${data.projects
   .map(
     (project) => String.raw`
-\textbf{${escapeLatex(project.title)}} ${project.technologies ? String.raw`| ${project.technologies}` : ''} ${project.url ? String.raw`\hfill \href{${project.url}}{${getPublicProfileUrlLabel(project.url)}}` : ''} \\
+\textbf{${escapeLatex(project.title)}} ${project.technologies ? String.raw`| ${escapeLatex(project.technologies)}` : ''} ${project.url ? String.raw`\hfill \href{${escapeLatexHrefUrl(project.url)}}{${getPublicProfileUrlLabel(project.url)}}` : ''} \\
 \vspace{-9pt}
 \begin{itemize}
   ${formatHighlights(project.highlights)
@@ -190,10 +147,10 @@ ${data.projects
 
 % education section
 ${
-  sortedEducation.length
+  data.education?.length
     ? String.raw`
 \section*{Education}
-${sortedEducation
+${data.education
   .map(
     (edu) => String.raw`
 \textbf{${escapeLatex(edu.institution)}} \hfill ${formatDate(edu.graduationDate)} \\

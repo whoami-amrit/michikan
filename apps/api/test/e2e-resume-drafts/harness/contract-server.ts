@@ -6,6 +6,7 @@ import { DEFAULT_API_PREFIX } from './config';
 import {
   CreateResumeDraftSchema,
   CreateResumeSchema,
+  DAILY_RESUME_UPLOAD_LIMIT,
   DRAFT_TTL_MS,
   FREE_RUN_LIMIT,
   type IDraftResumeJson,
@@ -1219,19 +1220,21 @@ export async function startContractServer(
 
   const getPlan = (userId: number): 'FREE' | 'PRO' => userPlans.get(userId) ?? 'FREE';
 
-  const countQuotaUsed = (userId: number, now: Date): number => {
-    const plan = getPlan(userId);
-    const windowStart =
-      plan === 'PRO'
-        ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-        : null;
+  const countQuotaUsed = (
+    userId: number,
+    kind: 'RESUME_ANALYSIS' | 'RESUME_EXTRACTION',
+    now: Date,
+  ): number => {
+    const windowStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
     const staleBefore = new Date(now.getTime() - 15 * 60 * 1000);
 
     return aiRuns.filter((run) => {
-      if (run.userId !== userId) {
+      if (run.userId !== userId || run.kind !== kind) {
         return false;
       }
-      if (windowStart && run.createdAt.getTime() < windowStart.getTime()) {
+      if (run.createdAt.getTime() < windowStart.getTime()) {
         return false;
       }
       if (run.status === 'SUCCEEDED') {
@@ -1413,10 +1416,14 @@ export async function startContractServer(
         return buildProblemResponse(400, message, rawUrl, now);
       }
 
-      const plan = getPlan(session.userId);
-      const used = countQuotaUsed(session.userId, now);
-      if (used >= quotaLimitFor(plan)) {
-        return buildProblemResponse(402, 'AI feature use limit reached', rawUrl, now);
+      const used = countQuotaUsed(session.userId, 'RESUME_EXTRACTION', now);
+      if (used >= DAILY_RESUME_UPLOAD_LIMIT) {
+        return buildProblemResponse(
+          429,
+          'Daily resume upload limit reached. You can upload up to 12 resumes per UTC day.',
+          rawUrl,
+          now,
+        );
       }
 
       const aiRun: IContractAiRunRecord = {
@@ -1641,18 +1648,15 @@ export async function startContractServer(
     if (method === 'GET' && routePath === '/users/me/ai-usage') {
       const plan = getPlan(session.userId);
       const limit = quotaLimitFor(plan);
-      const used = countQuotaUsed(session.userId, now);
-      const resetsAt =
-        plan === 'PRO'
-          ? new Date(
-              Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
-            ).toISOString()
-          : null;
+      const used = countQuotaUsed(session.userId, 'RESUME_ANALYSIS', now);
+      const resetsAt = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
+      ).toISOString();
       return buildJsonResponse(200, {
         plan,
         used,
         limit,
-        window: plan === 'PRO' ? 'day' : 'lifetime',
+        window: 'day',
         resetsAt,
       });
     }

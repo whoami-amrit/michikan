@@ -6,6 +6,8 @@ const schema = z.object({
   port: z.coerce.number().default(6379),
 });
 
+export interface IValkeyConfig extends z.infer<typeof schema> {}
+
 export default registerAs('valkey', () => {
   return schema.parse({
     host: process.env.VALKEY_HOST,

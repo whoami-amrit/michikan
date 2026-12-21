@@ -92,7 +92,7 @@ async function analyse(ai: AiService, label: string, json: IResumeJson): Promise
       label,
       payload,
       raw: data,
-      findings: postProcessLlmFindings(data, idMap),
+      findings: postProcessLlmFindings(data, idMap, json),
       usage,
     };
     runs.push(run);

@@ -4,8 +4,9 @@ import {
   FileUploadIcon,
   RefreshIcon,
   SearchRemoveIcon,
+  ViewIcon,
 } from '@hugeicons/core-free-icons';
-import { ResumeExtractionError, ResumeExtractionStatus } from 'db';
+import { ResumeExtractionStatus } from 'db';
 import { isHTTPError } from 'ky';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
@@ -22,6 +23,7 @@ import type {
 import useSWR, { type KeyedMutator, useSWRConfig } from 'swr';
 
 import AppHeader from '@/components/app-header';
+import { ResumePreviewSheet } from '@/components/resume-preview-sheet';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -45,9 +47,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
+import { useResumePreview } from '@/hooks/use-resume-preview';
 import { HttpStatus } from '@/lib/constants';
 import {
   ACCEPTED_RESUME_INPUT,
+  getExtractionErrorMessage,
   type IResumeFormHandle,
   mergeDraftWithBlankDefaults,
   normalizeDraftName,
@@ -77,20 +81,6 @@ interface IDraftLocationState {
 }
 
 type SaveStatus = 'saved' | 'saving' | 'error';
-
-const getExtractionErrorMessage = (errorCode: ResumeExtractionError | null): string => {
-  switch (errorCode) {
-    case ResumeExtractionError.QUOTA_EXCEEDED:
-      return 'You have reached your AI extraction limit. You can still continue manually or delete this draft.';
-    case ResumeExtractionError.INVALID_FILE:
-      return 'We could not process this file. Please upload a valid PDF (up to 5 pages), DOCX, PNG, or JPEG file under 10 MB.';
-    case ResumeExtractionError.PROVIDER_UNAVAILABLE:
-      return 'Our extraction service is temporarily unavailable. Try uploading again or continue manually.';
-    case ResumeExtractionError.INTERNAL:
-    default:
-      return 'Something went wrong while extracting your resume. Try uploading a different file or continue manually.';
-  }
-};
 
 function DraftEditor({
   draft,
@@ -123,6 +113,18 @@ function DraftEditor({
   const [isDismissingWarnings, setIsDismissingWarnings] = useState(false);
   const [deletePopoverOpen, setDeletePopoverOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const {
+    isOpen: isPreviewOpen,
+    isLoading: isPreviewLoading,
+    error: previewError,
+    pdfBlob: previewPdfBlob,
+    resumeName: previewResumeName,
+    isUnsavedPreview,
+    openPreview,
+    retry: retryPreview,
+    onOpenChange: handlePreviewOpenChange,
+  } = useResumePreview();
 
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editSeqRef = useRef(0);
@@ -380,6 +382,26 @@ function DraftEditor({
     }
   };
 
+  const handlePreview = async () => {
+    const valid = await formHandleRef.current?.validateAndGetValues();
+    if (!valid) {
+      toast.add({
+        type: 'error',
+        title: 'Complete required fields',
+        description: 'Fill in the highlighted fields before previewing your resume.',
+      });
+      return;
+    }
+
+    void openPreview({
+      kind: 'ephemeral',
+      mode: 'authenticated',
+      scope: `draft:${draft.id}`,
+      resumeName: draftName,
+      json: valid.json,
+    });
+  };
+
   const unclassifiedBlocks = draft.unclassified ?? [];
 
   const footerLeft = (
@@ -408,46 +430,59 @@ function DraftEditor({
   );
 
   const footerRightExtra = (
-    <Popover open={deletePopoverOpen} onOpenChange={setDeletePopoverOpen}>
-      <PopoverTrigger
-        render={
-          <Button type="button" variant="destructive" disabled={isDeleting}>
-            Delete Draft
-          </Button>
-        }
-      />
-      <PopoverContent side="top" align="end" className="w-72">
-        <PopoverHeader>
-          <PopoverTitle className="text-sm">Delete this draft?</PopoverTitle>
-          <PopoverDescription className="text-xs">
-            This draft and any unsaved extracted sections will be permanently removed.
-          </PopoverDescription>
-        </PopoverHeader>
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isDeleting}
-            onClick={() => setDeletePopoverOpen(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={isDeleting}
-            onClick={() => {
-              void handleDeleteDraft();
-            }}
-          >
-            {isDeleting && <Spinner className="size-3.5" />}
-            Delete
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+    <>
+      <Popover open={deletePopoverOpen} onOpenChange={setDeletePopoverOpen}>
+        <PopoverTrigger
+          render={
+            <Button type="button" variant="destructive" disabled={isDeleting}>
+              Delete Draft
+            </Button>
+          }
+        />
+        <PopoverContent side="top" align="end" className="w-72">
+          <PopoverHeader>
+            <PopoverTitle className="text-sm">Delete this draft?</PopoverTitle>
+            <PopoverDescription className="text-xs">
+              This draft and any unsaved extracted sections will be permanently removed.
+            </PopoverDescription>
+          </PopoverHeader>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isDeleting}
+              onClick={() => setDeletePopoverOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isDeleting}
+              onClick={() => {
+                void handleDeleteDraft();
+              }}
+            >
+              {isDeleting && <Spinner className="size-3.5" />}
+              Delete
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+      <Button
+        type="button"
+        variant="outline"
+        aria-label="Preview"
+        onClick={() => {
+          void handlePreview();
+        }}
+      >
+        <Icon icon={ViewIcon} aria-hidden />
+        <span className="hidden sm:inline">Preview</span>
+      </Button>
+    </>
   );
 
   return (
@@ -475,6 +510,16 @@ function DraftEditor({
         submitLabel="Save Resume"
         initialTab={preserveState?.preserveForm ? preserveState.activeTab : undefined}
         formHandleRef={formHandleRef}
+      />
+      <ResumePreviewSheet
+        open={isPreviewOpen}
+        onOpenChange={handlePreviewOpenChange}
+        resumeName={previewResumeName}
+        isLoading={isPreviewLoading}
+        error={previewError}
+        pdfBlob={previewPdfBlob}
+        isUnsavedPreview={isUnsavedPreview}
+        onRetry={retryPreview}
       />
     </div>
   );
@@ -614,19 +659,15 @@ function ResumeDraftContent({ id }: { id: string }) {
         state: { initialDraft: response.draft },
       });
     } catch (uploadError) {
-      if (
-        isHTTPError(uploadError) &&
-        (uploadError.response.status === HttpStatus.PAYMENT_REQUIRED ||
-          uploadError.response.status === 429)
-      ) {
+      if (isHTTPError(uploadError) && uploadError.response.status === 429) {
         const problem = uploadError.data as IProblemDetails | undefined;
         const content = getErrorToastContent(uploadError);
         toast.add({
           type: 'error',
-          title: problem?.title ?? 'AI quota reached',
+          title: problem?.title ?? 'Daily upload limit reached',
           description: problem?.detail
             ? content.description
-            : 'You have reached your AI extraction limit. You can continue manually instead.',
+            : 'You have reached the daily resume upload limit. You can continue manually instead.',
         });
         return;
       }
@@ -853,7 +894,9 @@ function ResumeDraftContent({ id }: { id: string }) {
                 <Icon icon={AlertCircleIcon} className="size-6" />
               </div>
               <CardTitle>Resume extraction failed</CardTitle>
-              <CardDescription>{getExtractionErrorMessage(draft.extractionError)}</CardDescription>
+              <CardDescription>
+                {getExtractionErrorMessage(draft.extractionError, 'authenticated')}
+              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-center gap-3">
               <Button
