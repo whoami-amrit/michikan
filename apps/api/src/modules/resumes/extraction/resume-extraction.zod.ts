@@ -12,11 +12,6 @@ const UNCLASSIFIED_LLM_CATEGORIES = [
   'other',
 ] as const;
 
-/**
- * Flat strict-JSON-compatible schema used for structured LLM resume extraction.
- * All constraints incompatible with OpenAI strict JSON schema (regex, min/max, optional)
- * are intentionally omitted here and enforced deterministically in the TypeScript normalizer.
- */
 export const RawLlmResumeExtractionSchema = z.object({
   suggestedDocumentName: z.string(),
   personalInfo: z.object({

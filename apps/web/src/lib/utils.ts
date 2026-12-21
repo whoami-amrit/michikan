@@ -40,8 +40,6 @@ export const CURRENT_USER_KEY = '/users/me';
 
 export const resetCurrentUser = () => mutate(CURRENT_USER_KEY, undefined, { revalidate: false });
 
-// Concurrent 401s share one refresh request instead of each firing their own
-// (which would rotate the refresh token several times in parallel).
 let refreshInFlight: Promise<unknown> | null = null;
 
 const refreshSession = (): Promise<unknown> => {

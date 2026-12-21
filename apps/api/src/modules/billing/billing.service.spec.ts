@@ -178,6 +178,10 @@ function makeWebhookEvent(event: DodoPayments.UnwrapWebhookEvent): DodoPayments.
   return event;
 }
 
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
+
 describe('BillingService', () => {
   let service: BillingService;
 
@@ -217,12 +221,12 @@ describe('BillingService', () => {
       }),
     );
 
-    const prismaMock = {
+    const prismaMock = asStub<PrismaService>({
       user: {
         findUnique: userFindUnique,
       },
       $transaction: prismaTransaction,
-    } as unknown as PrismaService;
+    });
 
     getProProductId = jest.fn().mockReturnValue('pdt_pro_123');
     getAppUrl = jest.fn().mockReturnValue('https://app.michikan.dev');
@@ -234,7 +238,7 @@ describe('BillingService', () => {
     retrieveSubscription = jest.fn();
     retrieveDispute = jest.fn();
 
-    const dodoPaymentsMock = {
+    const dodoPaymentsMock = asStub<DodoPaymentsService>({
       getProProductId,
       getAppUrl,
       createCheckoutSession,
@@ -242,7 +246,7 @@ describe('BillingService', () => {
       unwrapWebhook,
       retrieveSubscription,
       retrieveDispute,
-    } as unknown as DodoPaymentsService;
+    });
 
     loggerWarnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 

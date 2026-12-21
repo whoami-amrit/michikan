@@ -16,6 +16,7 @@ import {
   postProcessLlmFindings,
   RESUME_FEEDBACK_JSON_SCHEMA,
   RESUME_FEEDBACK_SCHEMA_NAME,
+  ResumeJsonSchema,
 } from 'shared';
 
 import { AiFatalError, AiRetryableError } from '@/infra/ai/ai.errors';
@@ -67,18 +68,19 @@ export class AnalyzerService extends WorkerHost {
 
   async process(job: Job<IAnalyzerJobData>) {
     const { data } = job;
-    const { type: name } = data;
 
-    switch (name) {
+    switch (data.type) {
       case RESUME_ANALYZER_JOB_NAME:
         await this.handleResumeAnalysis(data);
         break;
       case GUEST_RESUME_ANALYZER_JOB_NAME:
         await this.handleGuestResumeAnalysis(data);
         break;
-      default:
-        this.logger.error('Received analysis job with unknown name: ' + (name as string));
+      default: {
+        const unknownType: never = data;
+        this.logger.error('Received analysis job with unknown name: ' + String(unknownType));
         throw new UnrecoverableError('Unknown job name');
+      }
     }
   }
 
@@ -153,7 +155,7 @@ export class AnalyzerService extends WorkerHost {
         );
       }
 
-      const resumeJson = resume.json as unknown as IResumeJson;
+      const resumeJson = ResumeJsonSchema.parse(resume.json);
       const { snapshot, usage } = await this.runResumeAnalysis(
         resumeJson,
         resume.jsonUpdatedAt.toISOString(),

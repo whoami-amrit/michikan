@@ -97,7 +97,6 @@ next-env.d.ts
 *.key
 
 # AI tooling
-.agents/
 .claude/
 .mcp.json
 skills-lock.json

@@ -223,14 +223,10 @@ describe('E2E-M1 Config, Fixtures & Dual-Mode Harness Smoke Suite', () => {
       const realResult = loadRealSampleResumes();
       expect(typeof realResult.available).toBe('boolean');
       expect(typeof realResult.dir).toBe('string');
-      if (realResult.available) {
-        expect(realResult.files.length).toBeGreaterThan(0);
-        for (const file of realResult.files) {
-          expect(file.bytes).toBeGreaterThan(0);
-          expect(file.magicHex.startsWith('25504446')).toBe(true);
-        }
-      } else {
-        expect(realResult.files).toEqual([]);
+      expect(realResult.files.length > 0).toBe(realResult.available);
+      for (const file of realResult.files) {
+        expect(file.bytes).toBeGreaterThan(0);
+        expect(file.magicHex.startsWith('25504446')).toBe(true);
       }
     });
   });
@@ -460,7 +456,7 @@ describe('E2E-M1 Config, Fixtures & Dual-Mode Harness Smoke Suite', () => {
         personalInfo: { name: 'Jane', extraUnknownKey: 'should-strip' },
       });
       expect(
-        (strippedJson.personalInfo as Record<string, unknown>)?.extraUnknownKey,
+        (strippedJson.personalInfo as Record<string, unknown>).extraUnknownKey,
       ).toBeUndefined();
 
       const h = getHarness();
@@ -502,47 +498,40 @@ describe('E2E-M1 Config, Fixtures & Dual-Mode Harness Smoke Suite', () => {
         const settledPhone = await h.pollDraftUntilSettled(session, phoneDraft.id);
         expect(settledPhone.extractionStatus).toBe('DONE');
         expect(settledPhone.json.personalInfo?.phone).toBe('');
-        expect(
-          settledPhone.warnings?.some(
-            (w) => w.code === 'INVALID_PHONE_OMITTED' && w.fieldPath === 'personalInfo.phone',
-          ),
-        ).toBe(true);
+        expect(settledPhone.warnings).toContainEqual(
+          expect.objectContaining({
+            code: 'INVALID_PHONE_OMITTED',
+            fieldPath: 'personalInfo.phone',
+          }),
+        );
       } finally {
         h.contractControls?.setRawLlmOverride(null);
       }
 
       const samples = loadRealSampleResumes();
-      if (samples.available) {
-        const bestSample = samples.files.find((f) => f.filename === 'best.pdf');
-        if (bestSample) {
-          const bestRes = await h.extractDraft(session, {
-            buffer: bestSample.buffer,
-            filename: bestSample.filename,
+      const expectedSamples = [
+        {
+          filename: 'best.pdf',
+          expected: { email: 'elessar1802@gmail.com', github: 'https://github.com/elessar1802' },
+        },
+        {
+          filename: 'shivangi-overleaf.pdf',
+          expected: { portfolio: 'https://www.behance.net/creationsofshi', github: '' },
+        },
+      ];
+      for (const { filename, expected } of expectedSamples) {
+        const matchedSamples = samples.files.filter((f) => f.filename === filename);
+        for (const matched of matchedSamples) {
+          const sampleRes = await h.extractDraft(session, {
+            buffer: matched.buffer,
+            filename: matched.filename,
             contentType: 'application/pdf',
           });
-          const bestQueued = expectExtractResponse(bestRes, 202).draft;
-          const bestSettled = await h.pollDraftUntilSettled(session, bestQueued.id);
-          expect(bestSettled.extractionStatus).toBe('DONE');
-          expect(bestSettled.json.personalInfo?.email).toBe('elessar1802@gmail.com');
-          expect(bestSettled.json.personalInfo?.github).toBe('https://github.com/elessar1802');
-          expectPassesCreateResumeSchema(bestSettled.name, bestSettled.json);
-        }
-
-        const shivangiSample = samples.files.find((f) => f.filename === 'shivangi-overleaf.pdf');
-        if (shivangiSample) {
-          const shivangiRes = await h.extractDraft(session, {
-            buffer: shivangiSample.buffer,
-            filename: shivangiSample.filename,
-            contentType: 'application/pdf',
-          });
-          const shivangiQueued = expectExtractResponse(shivangiRes, 202).draft;
-          const shivangiSettled = await h.pollDraftUntilSettled(session, shivangiQueued.id);
-          expect(shivangiSettled.extractionStatus).toBe('DONE');
-          expect(shivangiSettled.json.personalInfo?.portfolio).toBe(
-            'https://www.behance.net/creationsofshi',
-          );
-          expect(shivangiSettled.json.personalInfo?.github).toBe('');
-          expectPassesCreateResumeSchema(shivangiSettled.name, shivangiSettled.json);
+          const queued = expectExtractResponse(sampleRes, 202).draft;
+          const settled = await h.pollDraftUntilSettled(session, queued.id);
+          expect(settled.extractionStatus).toBe('DONE');
+          expect(settled.json.personalInfo).toMatchObject(expected);
+          expectPassesCreateResumeSchema(settled.name, settled.json);
         }
       }
     });

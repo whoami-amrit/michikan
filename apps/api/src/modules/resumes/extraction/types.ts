@@ -1,8 +1,5 @@
 import type { SupportedResumeMime } from './file-validator';
 
-/**
- * BullMQ job payload for asynchronous authenticated resume extraction.
- */
 export interface IExtractResumeJobData {
   draftId: string;
   userId: number;
@@ -12,9 +9,6 @@ export interface IExtractResumeJobData {
   originalFilename: string;
 }
 
-/**
- * BullMQ job payload for asynchronous guest resume extraction.
- */
 export interface IExtractGuestResumeJobData {
   jobId: string;
   s3Key: string;

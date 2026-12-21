@@ -232,7 +232,7 @@ export function HighlightsInput({
     }
 
     const parts = rawValue.split(/\r?\n/);
-    const currentRow = state.rows[index];
+    const currentRow = state.rows.at(index);
     if (!currentRow) {
       return;
     }
@@ -254,7 +254,7 @@ export function HighlightsInput({
   };
 
   const handleRowKeyDown = (index: number, event: KeyboardEvent<HTMLTextAreaElement>) => {
-    const row = state.rows[index];
+    const row = state.rows.at(index);
     if (!row) {
       return;
     }
@@ -288,7 +288,7 @@ export function HighlightsInput({
     }
 
     if (event.key === 'Backspace' && selectionStart === 0 && selectionEnd === 0 && index > 0) {
-      const prevRow = state.rows[index - 1];
+      const prevRow = state.rows.at(index - 1);
       if (!prevRow) {
         return;
       }
@@ -307,7 +307,7 @@ export function HighlightsInput({
     }
 
     if (event.key === 'ArrowUp' && selectionStart === 0 && selectionEnd === 0 && index > 0) {
-      const prevRow = state.rows[index - 1];
+      const prevRow = state.rows.at(index - 1);
       if (!prevRow) {
         return;
       }
@@ -327,7 +327,7 @@ export function HighlightsInput({
       selectionEnd === row.text.length &&
       index < state.rows.length - 1
     ) {
-      const nextRow = state.rows[index + 1];
+      const nextRow = state.rows.at(index + 1);
       if (!nextRow) {
         return;
       }
@@ -347,7 +347,7 @@ export function HighlightsInput({
       return;
     }
 
-    const row = state.rows[index];
+    const row = state.rows.at(index);
     if (!row) {
       return;
     }
@@ -412,7 +412,7 @@ export function HighlightsInput({
 
   const handleRemoveRow = (index: number) => {
     if (state.rows.length <= 1) {
-      const onlyRow = state.rows[0];
+      const onlyRow = state.rows.at(0);
       if (!onlyRow || onlyRow.text.length === 0) {
         return;
       }
@@ -421,7 +421,7 @@ export function HighlightsInput({
       return;
     }
 
-    const targetFocusRow = state.rows[index - 1] ?? state.rows[index + 1];
+    const targetFocusRow = state.rows.at(index - 1) ?? state.rows.at(index + 1);
     const nextRows = state.rows.filter((_, i) => i !== index);
     commitRows(
       nextRows,
@@ -430,7 +430,7 @@ export function HighlightsInput({
   };
 
   const handleAddRow = () => {
-    const lastRow = state.rows[state.rows.length - 1];
+    const lastRow = state.rows.at(-1);
     if (lastRow?.text.trim().length === 0) {
       textareaRefs.current.get(lastRow.id)?.focus();
       return;

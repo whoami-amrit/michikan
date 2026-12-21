@@ -280,8 +280,9 @@ export function JobForm({ type, data, id, mutate }: JobFormProps) {
     <div className="flex justify-center grow">
       <FormProvider {...methods}>
         <form
-          // eslint-disable-next-line @typescript-eslint/no-misused-promises
-          onSubmit={handleSubmit(onSubmit)}
+          onSubmit={(event) => {
+            void handleSubmit(onSubmit)(event);
+          }}
           className="flex flex-col gap-6 max-w-2xl grow px-6 lg:px-0"
         >
           <FieldGroup className="grow">
@@ -387,9 +388,7 @@ export function JobForm({ type, data, id, mutate }: JobFormProps) {
             </FieldSet>
           </FieldGroup>
 
-          {
-            // todo: implement shadow for scrollable thing
-          }
+          {}
           <div className="flex justify-end self-end sticky bottom-0 py-4 z-10 w-full before:content-[''] before:w-[calc(100%+24px)] before:bg-background before:absolute before:-left-3 before:border before:border-t-border before:border-transparent before:h-full before:top-0 before:z-[-1]">
             <div className="flex gap-2 items-center">
               {isSubmitting && <Icon icon={Loading03Icon} className="size-4 animate-spin" />}

@@ -28,7 +28,7 @@ export function JobDetailPage() {
     isLoading,
     error,
     mutate,
-  } = useSWR<Job, undefined>(`/jobs/${id}`, () => api.get(`/jobs/${id}`).json<Job>());
+  } = useSWR<Job, Error>(`/jobs/${id}`, () => api.get(`/jobs/${id}`).json<Job>());
   const navigate = useNavigate();
 
   const crumbs = useBreadcrumbs([

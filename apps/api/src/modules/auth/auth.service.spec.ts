@@ -18,6 +18,10 @@ const COOKIE_OPTIONS = {
   path: '/api/v1',
 };
 
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
+
 describe('AuthService', () => {
   let service: AuthService;
   let jwtService: JwtService;
@@ -28,16 +32,16 @@ describe('AuthService', () => {
   beforeEach(() => {
     sessionDeleteMany = jest.fn().mockResolvedValue({ count: 1 });
     clearCookie = jest.fn();
-    res = { clearCookie } as unknown as Response;
+    res = asStub<Response>({ clearCookie });
 
-    const prismaMock = {
+    const prismaMock = asStub<PrismaService>({
       session: {
         deleteMany: sessionDeleteMany,
       },
-    } as unknown as PrismaService;
+    });
 
     jwtService = new JwtService();
-    const emailQueueMock = {} as unknown as Queue<IOtpEmailJobData>;
+    const emailQueueMock = asStub<Queue<IOtpEmailJobData>>({});
     const configMock = {
       jwtSecret: JWT_SECRET,
     } as ConfigType<typeof appConfig>;
@@ -55,9 +59,9 @@ describe('AuthService', () => {
         { sub: 1, sid: 'sid_123', type: 'refresh' },
         { secret: JWT_SECRET, expiresIn: '7d' },
       );
-      const req = {
+      const req = asStub<Request>({
         cookies: { [REFRESH_TOKEN_COOKIE_NAME]: refreshToken },
-      } as unknown as Request;
+      });
 
       await service.logout(1, req, res);
 
@@ -75,9 +79,9 @@ describe('AuthService', () => {
         { sub: 1, sid: 'sid_expired', type: 'refresh' },
         { secret: JWT_SECRET, expiresIn: '-10s' },
       );
-      const req = {
+      const req = asStub<Request>({
         cookies: { [REFRESH_TOKEN_COOKIE_NAME]: expiredRefreshToken },
-      } as unknown as Request;
+      });
 
       await service.logout(1, req, res);
 
@@ -95,9 +99,9 @@ describe('AuthService', () => {
         { sub: 2, sid: 'sid_other', type: 'refresh' },
         { secret: JWT_SECRET, expiresIn: '7d' },
       );
-      const req = {
+      const req = asStub<Request>({
         cookies: { [REFRESH_TOKEN_COOKIE_NAME]: otherUserToken },
-      } as unknown as Request;
+      });
 
       await service.logout(1, req, res);
 
@@ -108,7 +112,7 @@ describe('AuthService', () => {
     });
 
     it('clears cookies cleanly when refresh cookie is absent or invalid', async () => {
-      const reqWithoutCookie = { cookies: {} } as unknown as Request;
+      const reqWithoutCookie = asStub<Request>({ cookies: {} });
 
       await service.logout(1, reqWithoutCookie, res);
 
@@ -122,9 +126,9 @@ describe('AuthService', () => {
         { sub: 1, sid: 'sid_bad', type: 'refresh' },
         { secret: 'wrong-secret', expiresIn: '7d' },
       );
-      const reqWithInvalidCookie = {
+      const reqWithInvalidCookie = asStub<Request>({
         cookies: { [REFRESH_TOKEN_COOKIE_NAME]: wrongSecretToken },
-      } as unknown as Request;
+      });
 
       await service.logout(1, reqWithInvalidCookie, res);
 

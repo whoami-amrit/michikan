@@ -38,7 +38,7 @@ export class S3Service {
   async getObjectSignedUrl(
     key: string,
     responseDisposition: 'inline' | 'attachment' | (string & {}),
-    expiresInSeconds = 600, // 10 minutes
+    expiresInSeconds = 600,
     responseContentType?: string,
   ): Promise<string> {
     const command = new GetObjectCommand({

@@ -98,7 +98,7 @@ export function buildResumePromptInput(json: IResumeJson, now: Date): IResumePro
     root[id] = {
       ...withoutEmpty({
         title: entry.title.trim(),
-        technologies: entry.technologies?.trim(),
+        technologies: entry.technologies.trim(),
       }),
       ...(Object.keys(bullets).length > 0 && { bullets }),
     };
@@ -107,7 +107,7 @@ export function buildResumePromptInput(json: IResumeJson, now: Date): IResumePro
   (json.education ?? []).forEach((entry, i) => {
     root[`ED${i + 1}`] = withoutEmpty({
       degree: entry.degree.trim(),
-      field: entry.field?.trim(),
+      field: entry.field.trim(),
       graduated: formatMonth(entry.graduationDate),
     });
   });

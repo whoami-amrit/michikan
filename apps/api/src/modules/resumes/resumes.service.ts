@@ -96,7 +96,6 @@ export class ResumeService implements OnModuleDestroy {
   }
 
   async create(userId: number, createResumeDto: ICreateResumeDto): Promise<Resume> {
-    // todo: limit to 1 for free user?
     const resume = await this.prisma.resume.create({
       data: {
         json: createResumeDto.json,
@@ -493,7 +492,6 @@ export class ResumeService implements OnModuleDestroy {
   }
 
   async renderPdf(resumeId: number, userId: number): Promise<ICreateRenderWorkerResponse> {
-    // todo: limit to 5 per week
     const resume = await this.prisma.resume.findUnique({
       where: { id: resumeId, userId },
     });

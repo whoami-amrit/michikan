@@ -10,7 +10,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor(@Inject(databaseConfig.KEY) config: ConfigType<typeof databaseConfig>) {
     const adapter = new PrismaPg({
       connectionString: config.url,
-      connectionTimeoutMillis: 5000, // 5 seconds
+      connectionTimeoutMillis: 5000,
     });
     super({ adapter });
   }

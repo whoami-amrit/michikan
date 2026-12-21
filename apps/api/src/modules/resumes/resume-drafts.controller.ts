@@ -31,9 +31,6 @@ import { ResumeDraftsService } from './resume-drafts.service';
 class CreateResumeDraftDto extends createZodDto(CreateResumeDraftSchema) {}
 class UpdateResumeDraftDto extends createZodDto(UpdateResumeDraftSchema) {}
 
-/**
- * Exposes CRUD and publish endpoints for user resume drafts.
- */
 @Controller('resumes/drafts')
 export class ResumeDraftsController {
   constructor(private readonly resumeDraftsService: ResumeDraftsService) {}

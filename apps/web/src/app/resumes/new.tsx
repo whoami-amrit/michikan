@@ -126,7 +126,8 @@ export function NewResumePage() {
         })
         .json<ICreateResumeDraftResponse>();
 
-      if (!isMountedRef.current || isSubmittedRef.current) {
+      const isAborted = () => !isMountedRef.current || isSubmittedRef.current;
+      if (isAborted()) {
         return;
       }
 

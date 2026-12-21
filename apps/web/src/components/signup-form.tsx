@@ -77,8 +77,9 @@ export function SignupForm() {
   return (
     <FormProvider {...methods}>
       <form
-        // eslint-disable-next-line @typescript-eslint/no-misused-promises
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={(event) => {
+          void handleSubmit(onSubmit)(event);
+        }}
         className="flex flex-col gap-6"
       >
         <FieldGroup>

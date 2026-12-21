@@ -3,9 +3,6 @@ import mammoth from 'mammoth';
 
 import { InvalidResumeFileError, MAX_DOCX_UNCOMPRESSED_BYTES } from './file-validator';
 
-/**
- * Extracted plain-text representation and harvested external links from a DOCX archive.
- */
 export interface IDocxContent {
   text: string;
   harvestedLinks: string[];
@@ -47,8 +44,11 @@ const NAMED_XML_ENTITIES = new Map<string, string>([
 ]);
 
 function getDeclaredUncompressedSize(entry: JSZip.JSZipObject): number {
-  const data = (entry as unknown as { _data?: IInternalZipObjectData })._data;
-  const size = data?.uncompressedSize ?? 0;
+  const rawData: unknown = Reflect.get(entry, '_data');
+  if (typeof rawData !== 'object' || rawData === null || !('uncompressedSize' in rawData)) {
+    return 0;
+  }
+  const size = (rawData as IInternalZipObjectData).uncompressedSize ?? 0;
   if (typeof size !== 'number' || !Number.isFinite(size) || size < 0) {
     return 0;
   }
@@ -200,7 +200,7 @@ function extractWordXmlText(xml: string): string {
 
   for (const match of sanitized.matchAll(HEADER_FOOTER_TOKEN_REGEX)) {
     const token = match[0];
-    const runText = match[1];
+    const runText = match.at(1);
 
     if (runText !== undefined) {
       parts.push(decodeXmlEntities(runText));
@@ -227,7 +227,7 @@ function collectRelsLinks(xml: string, seenLinks: Set<string>, harvestedLinks: s
   const sanitized = xml.replace(XML_COMMENT_REGEX, '');
 
   for (const match of sanitized.matchAll(RELATIONSHIP_TAG_REGEX)) {
-    const attrs = match[1] ?? '';
+    const attrs = match[1];
     const modeMatch = TARGET_MODE_ATTR_REGEX.exec(attrs);
     const targetMode = (modeMatch?.[1] ?? modeMatch?.[2])?.trim();
     if (targetMode !== undefined && targetMode.toLowerCase() !== 'external') {
@@ -297,18 +297,10 @@ async function extractBodyText(buffer: Buffer): Promise<string> {
   }
 }
 
-/**
- * Validates that a buffer is a well-formed DOCX archive with `word/document.xml`
- * and total declared and inflated entry sizes within `MAX_DOCX_UNCOMPRESSED_BYTES`.
- */
 export async function validateDocxBuffer(buffer: Buffer): Promise<void> {
   await loadAndValidateDocx(buffer);
 }
 
-/**
- * Validates a DOCX buffer, extracts header, body, and footer text sections,
- * and harvests deduplicated external hyperlinks from `.rels` XML entries.
- */
 export async function extractDocxContent(buffer: Buffer): Promise<IDocxContent> {
   const zip = await loadAndValidateDocx(buffer);
 

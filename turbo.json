@@ -23,7 +23,6 @@
     },
     "lint": {
       "dependsOn": ["build"]
-    },
-    "check:cycles": {}
+    }
   }
 }

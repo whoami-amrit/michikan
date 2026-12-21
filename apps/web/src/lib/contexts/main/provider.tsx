@@ -7,7 +7,7 @@ import { mainContext } from './hook';
 const appThemeStorageKey = 'app-theme';
 
 const getInitTheme = () => {
-  const localTheme = localStorage.getItem(appThemeStorageKey) as IMainState['theme'];
+  const localTheme = localStorage.getItem(appThemeStorageKey) as IMainState['theme'] | null;
   if (!localTheme) {
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }

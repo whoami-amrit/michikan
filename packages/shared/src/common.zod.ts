@@ -143,7 +143,6 @@ const EducationEntrySchema = z.object({
     .string()
     .trim()
     .refine((date) => !isNaN(Date.parse(date)), 'Invalid graduation date'),
-  // todo: this can also be accolade??
   specialRemark: zodSafeString.pipe(z.string().max(100).optional()),
 });
 

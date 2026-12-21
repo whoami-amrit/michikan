@@ -18,10 +18,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   IAiUsageResponse,
-  ICreateResumeDto,
   IGetResumeResponse,
   IQueueAnalysisResponse,
   IResumeJson,
+  ResumeJsonSchema,
 } from 'shared';
 import useSWR from 'swr';
 
@@ -612,7 +612,7 @@ export function ResumeDetailPage() {
       resumeId: id!,
       scope: `resume:${id!}`,
       resumeName: detail.name,
-      json: detail.json as unknown as IResumeJson,
+      json: ResumeJsonSchema.parse(detail.json),
     });
   };
 
@@ -665,7 +665,7 @@ export function ResumeDetailPage() {
 
       {!error && isLoading && <ResumeDetailSkeleton />}
 
-      {!error && !isLoading && (
+      {!error && !isLoading && detail && (
         <div className="flex w-full max-w-2xl grow flex-col px-6 lg:px-0">
           <Tabs
             className="grow gap-6"
@@ -698,7 +698,6 @@ export function ResumeDetailPage() {
                   type="button"
                   variant="outline"
                   aria-label="Preview"
-                  disabled={!detail}
                   onClick={() => {
                     void handlePreview();
                   }}
@@ -708,8 +707,8 @@ export function ResumeDetailPage() {
                 </Button>
                 <DownloadButton
                   id={id!}
-                  resumeName={detail?.name}
-                  resumeJson={detail?.json as unknown as IResumeJson | undefined}
+                  resumeName={detail.name}
+                  resumeJson={ResumeJsonSchema.parse(detail.json)}
                   isDirty={() => formHandleRef.current?.isDirty() ?? false}
                 />
               </div>
@@ -733,7 +732,7 @@ export function ResumeDetailPage() {
             <TabsContent value="edit" keepMounted className="flex flex-col">
               <ResumeForm
                 type="edit"
-                data={detail as unknown as ICreateResumeDto}
+                data={{ name: detail.name, json: ResumeJsonSchema.parse(detail.json) }}
                 id={id!}
                 jumpTo={jumpTo}
                 formHandleRef={formHandleRef}

@@ -22,7 +22,7 @@ import {
 import { type IPdfDocumentProxy, setPdfJsLoaderForTesting } from './extraction/pdf-helper';
 import type { IExtractResumeJobData } from './extraction/types';
 import { ResumeDraftsController } from './resume-drafts.controller';
-import { DRAFT_TTL_MS, ResumeDraftsService } from './resume-drafts.service';
+import { ResumeDraftsService } from './resume-drafts.service';
 import { ResumeService } from './resumes.service';
 
 const mockCreateId = jest.fn(() => 'extract_draft_123');
@@ -32,11 +32,16 @@ jest.mock('@paralleldrive/cuid2', () => ({
 }));
 
 const FIXED_NOW = new Date('2026-12-02T10:00:00.000Z');
+const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const EXPECTED_EXPIRES_AT = new Date(FIXED_NOW.getTime() + DRAFT_TTL_MS);
 
 const SAMPLE_PDF_BUFFER = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
 const SAMPLE_PNG_BUFFER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
 const SAMPLE_JPEG_BUFFER = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
 
 function makeMulterFile(overrides: Partial<Express.Multer.File> = {}): Express.Multer.File {
   const buffer = overrides.buffer ?? SAMPLE_PDF_BUFFER;
@@ -47,7 +52,7 @@ function makeMulterFile(overrides: Partial<Express.Multer.File> = {}): Express.M
     mimetype: 'application/pdf',
     size: buffer.length,
     buffer,
-    stream: undefined as unknown as Express.Multer.File['stream'],
+    stream: asStub<Express.Multer.File['stream']>(undefined),
     destination: '',
     filename: '',
     path: '',
@@ -148,27 +153,27 @@ describe('ResumeDraftsService.startExtraction', () => {
     deleteObject = jest.fn().mockResolvedValue(undefined);
     queueAdd = jest.fn().mockResolvedValue({ id: 'job-1' });
 
-    const prismaMock = {
+    const prismaMock = asStub<PrismaService>({
       resumeDraft: {
         create: draftCreate,
         deleteMany: draftDeleteMany,
       },
-    } as unknown as PrismaService;
+    });
 
-    const aiQuotaMock = {
+    const aiQuotaMock = asStub<AiQuotaService>({
       withUserLock,
       reserve,
       settleFailed,
-    } as unknown as AiQuotaService;
+    });
 
-    const s3Mock = {
+    const s3Mock = asStub<S3Service>({
       uploadBuffer,
       deleteObject,
-    } as unknown as S3Service;
+    });
 
-    const queueMock = {
+    const queueMock = asStub<Queue<IExtractResumeJobData>>({
       add: queueAdd,
-    } as unknown as Queue<IExtractResumeJobData>;
+    });
 
     service = new ResumeDraftsService(
       prismaMock,
@@ -196,7 +201,7 @@ describe('ResumeDraftsService.startExtraction', () => {
     it('rejects missing file or missing buffer without reserving quota or uploading', async () => {
       await expect(service.startExtraction(1, undefined)).rejects.toThrow(BadRequestException);
       await expect(
-        service.startExtraction(1, makeMulterFile({ buffer: undefined as unknown as Buffer })),
+        service.startExtraction(1, makeMulterFile({ buffer: asStub<Buffer>(undefined) })),
       ).rejects.toThrow(BadRequestException);
 
       expectNoSideEffects();
@@ -384,7 +389,7 @@ describe('ResumeDraftsService.startExtraction', () => {
           1,
           makeMulterFile({
             originalname,
-            mimetype: 'application/octet-stream', // spoofed client header should be ignored
+            mimetype: 'application/octet-stream',
             buffer,
           }),
         );

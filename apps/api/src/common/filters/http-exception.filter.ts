@@ -46,7 +46,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return {
         status: HttpStatus.BAD_REQUEST,
         title: 'Invalid data provided',
-        detail: zodError.issues?.map((err) => `${err.path.join('.')} - ${err.message}`),
+        detail: zodError.issues.map((err) => `${err.path.join('.')} - ${err.message}`),
       };
     }
 
@@ -80,25 +80,25 @@ export class HttpExceptionFilter implements ExceptionFilter {
     exception: Prisma.PrismaClientKnownRequestError,
   ): Omit<IProblemDetails, 'timestamp' | 'instance'> {
     switch (exception.code) {
-      case 'P2025': // Record not found
+      case 'P2025':
         return {
           status: HttpStatus.NOT_FOUND,
           title: 'Record not found',
         };
 
-      case 'P2002': // Unique constraint violation
+      case 'P2002':
         return {
           status: HttpStatus.CONFLICT,
           title: `A record with the same unique field already exists`,
         };
 
-      case 'P2003': // Foreign key constraint violation
+      case 'P2003':
         return {
           status: HttpStatus.BAD_REQUEST,
           title: 'Related record does not exist',
         };
 
-      case 'P2000': // Value too long for column
+      case 'P2000':
         return {
           status: HttpStatus.BAD_REQUEST,
           title: 'Provided value is too long for this field',

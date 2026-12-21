@@ -170,6 +170,9 @@ function DraftEditor({
         return;
       }
 
+      const isAborted = () =>
+        isPublishingRef.current || isDeletingRef.current || !isMountedRef.current;
+
       try {
         const updated = await api
           .patch(`/resumes/drafts/${draft.id}`, {
@@ -177,7 +180,7 @@ function DraftEditor({
           })
           .json<IResumeDraftResponse>();
 
-        if (isPublishingRef.current || isDeletingRef.current || !isMountedRef.current) {
+        if (isAborted()) {
           return;
         }
 
@@ -201,7 +204,7 @@ function DraftEditor({
           setSaveStatus('saved');
         }
       } catch (error) {
-        if (isMountedRef.current && editSeqRef.current === seq) {
+        if (!isAborted() && editSeqRef.current === seq) {
           setSaveStatus('error');
           toast.add({
             type: 'error',
@@ -946,7 +949,7 @@ function ResumeDraftContent({ id }: { id: string }) {
         </div>
       )}
 
-      {!error && isEditorView && draft && (
+      {!error && isEditorView && (
         <>
           <DraftEditor
             key={`${draft.id}:${draft.extractionStatus}`}

@@ -18,7 +18,7 @@ import type { S3Service } from '@/infra/storage/s3.service';
 
 import type { IAnalyzerJobData } from './analysis/types';
 import type { IExtractResumeJobData } from './extraction/types';
-import { DRAFT_TTL_MS, ResumeDraftsService } from './resume-drafts.service';
+import { ResumeDraftsService } from './resume-drafts.service';
 import { ResumeService } from './resumes.service';
 import type { IRenderPreviewPdfResult, RenderQueueJobData } from './types';
 
@@ -29,6 +29,7 @@ jest.mock('@paralleldrive/cuid2', () => ({
 }));
 
 const FIXED_NOW = new Date('2026-12-01T12:00:00.000Z');
+const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const EXPECTED_EXPIRES_AT = new Date(FIXED_NOW.getTime() + DRAFT_TTL_MS);
 
 function makeValidResumeJson(): Prisma.JsonObject {
@@ -106,6 +107,10 @@ async function captureRejectedError(promise: Promise<unknown>): Promise<unknown>
   throw new Error('Expected promise to reject');
 }
 
+function asStub<T>(value: unknown): T {
+  return value as T;
+}
+
 describe('ResumeDraftsService', () => {
   let service: ResumeDraftsService;
 
@@ -141,7 +146,7 @@ describe('ResumeDraftsService', () => {
       }),
     );
 
-    const prismaMock = {
+    const prismaMock = asStub<PrismaService>({
       resumeDraft: {
         findMany: draftFindMany,
         findFirst: draftFindFirst,
@@ -153,12 +158,12 @@ describe('ResumeDraftsService', () => {
         findUniqueOrThrow: resumeFindUniqueOrThrow,
       },
       $transaction: prismaTransaction,
-    } as unknown as PrismaService;
+    });
 
     triggerAutoAnalyse = jest.fn().mockResolvedValue(undefined);
-    const resumeServiceMock = {
+    const resumeServiceMock = asStub<ResumeService>({
       triggerAutoAnalyse,
-    } as unknown as ResumeService;
+    });
 
     service = new ResumeDraftsService(
       prismaMock,
@@ -295,8 +300,8 @@ describe('ResumeDraftsService', () => {
       ];
       draftFindFirst.mockResolvedValueOnce(
         makeDraftRecord({
-          unclassified: unclassified as unknown as Prisma.JsonValue,
-          warnings: warnings as unknown as Prisma.JsonValue,
+          unclassified: asStub<Prisma.JsonValue>(unclassified),
+          warnings: asStub<Prisma.JsonValue>(warnings),
         }),
       );
 
@@ -587,9 +592,9 @@ describe('ResumeDraftsService', () => {
   describe('ResumeService.triggerAutoAnalyse delegation', () => {
     it('delegates triggerAutoAnalyse to autoAnalyse', async () => {
       const userFindUnique = jest.fn().mockResolvedValueOnce({ autoAnalyseResume: false });
-      const prismaForResume = {
+      const prismaForResume = asStub<PrismaService>({
         user: { findUnique: userFindUnique },
-      } as unknown as PrismaService;
+      });
       const resumeService = new ResumeService(
         prismaForResume,
         {} as S3Service,

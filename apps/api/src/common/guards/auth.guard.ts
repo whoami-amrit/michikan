@@ -20,8 +20,8 @@ export class AuthGuard implements CanActivate {
 
   canActivate(ctx: ExecutionContext): boolean {
     const isPublic = this.reflector.getAllAndOverride<boolean>(PUBLIC_ACCESS_TAG, [
-      ctx.getHandler(), // route level
-      ctx.getClass(), // controller/module level
+      ctx.getHandler(),
+      ctx.getClass(),
     ]);
 
     if (isPublic) {
@@ -41,13 +41,13 @@ export class AuthGuard implements CanActivate {
     ]);
 
     try {
-      const payload = this.jwt.verify<IJwtAccessPayload>(token);
+      const payload = this.jwt.verify<IJwtAccessPayload | { type?: string }>(token);
 
       if (payload.type !== 'access') {
         throw new UnauthorizedException();
       }
 
-      req.user = payload;
+      req.user = payload as IJwtAccessPayload;
 
       if (!allowUnverified && !req.user.verified) {
         throw new ForbiddenException('Email verification required');

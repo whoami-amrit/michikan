@@ -45,7 +45,7 @@ function createMockPdfModule(options: {
   const pages = options.pages ?? [];
 
   const getPageMock = jest.fn((pageNumber: number) => {
-    const page = pages[pageNumber - 1];
+    const page = pages.at(pageNumber - 1);
     if (!page) {
       return Promise.reject(new Error(`Unexpected page ${String(pageNumber)}`));
     }
@@ -296,11 +296,10 @@ describe('pdf-helper', () => {
         pages: [createMockPage({ textItems: [{ str: 'a'.repeat(60) }] })],
         onGetDocument: (params) => {
           expect(params.data.buffer).not.toBe(callerBuffer.buffer);
-          if (!(params.data.buffer instanceof ArrayBuffer)) {
-            throw new Error('Expected ArrayBuffer backing buffer');
-          }
-          captured.buffer = params.data.buffer;
-          structuredClone(params.data, { transfer: [params.data.buffer] });
+          expect(params.data.buffer).toBeInstanceOf(ArrayBuffer);
+          const backing = params.data.buffer as ArrayBuffer;
+          captured.buffer = backing;
+          structuredClone(params.data, { transfer: [backing] });
         },
       });
       setPdfJsLoaderForTesting(() => Promise.resolve(mock.module));
@@ -308,13 +307,9 @@ describe('pdf-helper', () => {
       const count = await getPdfPageCount(callerBuffer);
 
       expect(count).toBe(1);
-      if (captured.buffer === null) {
-        throw new Error('Expected captured ArrayBuffer');
-      }
-      expect(captured.buffer.detached).toBe(true);
-      if (!(callerBuffer.buffer instanceof ArrayBuffer)) {
-        throw new Error('Expected ArrayBuffer backing callerBuffer');
-      }
+      expect(captured.buffer).toBeInstanceOf(ArrayBuffer);
+      expect(captured.buffer?.detached).toBe(true);
+      expect(callerBuffer.buffer).toBeInstanceOf(ArrayBuffer);
       expect(callerBuffer.buffer.detached).toBe(false);
       expect(callerBuffer.equals(originalSnapshot)).toBe(true);
     });
