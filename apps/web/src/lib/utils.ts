@@ -1,6 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import ky, { isHTTPError } from 'ky';
-import type { IProblemDetails } from 'shared';
+import type { IProblemDetails, IUserResponse } from 'shared';
 import { mutate } from 'swr';
 import { twMerge } from 'tailwind-merge';
 
@@ -52,6 +52,51 @@ const refreshSession = (): Promise<unknown> => {
   });
 
   return refreshInFlight;
+};
+
+export const checkAuthSession = async (signal?: AbortSignal): Promise<IUserResponse | null> => {
+  const fetchCurrentUser = () =>
+    ky.get(`${API_PREFIX}${CURRENT_USER_KEY}`, { retry: 0, signal }).json<IUserResponse>();
+
+  try {
+    return await fetchCurrentUser();
+  } catch (error) {
+    if (!isHTTPError(error) || error.response.status !== HttpStatus.UNAUTHORIZED) {
+      return null;
+    }
+  }
+
+  try {
+    await refreshSession();
+    return await fetchCurrentUser();
+  } catch {
+    return null;
+  }
+};
+
+export const readLocalStorageJson = (key: string): unknown => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const writeLocalStorageJson = (key: string, value: unknown): void => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    return;
+  }
+};
+
+export const removeLocalStorageItem = (key: string): void => {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    return;
+  }
 };
 
 export const api = ky.create({

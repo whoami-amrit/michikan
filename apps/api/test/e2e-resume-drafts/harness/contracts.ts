@@ -15,6 +15,7 @@ export const DRAFT_TTL_DAYS = 30;
 export const DRAFT_TTL_MS = DRAFT_TTL_DAYS * 24 * 60 * 60 * 1000;
 export const FREE_RUN_LIMIT = 10;
 export const PRO_DAILY_RUN_LIMIT = 100;
+export const DAILY_RESUME_UPLOAD_LIMIT = 12;
 export const MIN_PDF_TEXT_CHARS_PER_PAGE = 50;
 
 export const ALLOWED_RESUME_MIME_TYPES = [
@@ -211,8 +212,8 @@ export const AiUsageResponseSchema = z.object({
   plan: z.enum(['FREE', 'PRO']),
   used: z.number().int().nonnegative(),
   limit: z.number().int().positive(),
-  window: z.enum(['lifetime', 'day']),
-  resetsAt: z.string().nullable(),
+  window: z.literal('day'),
+  resetsAt: z.string(),
 });
 export type IAiUsageResponse = z.infer<typeof AiUsageResponseSchema>;
 

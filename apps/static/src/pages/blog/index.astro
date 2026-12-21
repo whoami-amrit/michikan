@@ -3,14 +3,13 @@ import { getCollection } from "astro:content";
 
 import Navbar from "@/components/site/navbar.astro";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import Layout from "@/layouts/Layout.astro";
 
@@ -20,19 +19,23 @@ const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
 ---
 
 <Layout
-  title="Michikan Blog — Job search playbooks"
-  description="Markdown-first writing on resumes, resume analysis, and application tracking."
+  title="Michikan Blog — Technical Resumes & Job Search Engineering"
+  description="Notes on ATS-safe LaTeX formatting, deterministic bullet linting, audit-only AI analysis, and keeping job applications organized."
 >
   <Navbar />
-  <main class="mx-auto grow w-full max-w-5xl px-6 py-14">
+  <main
+    id="main-content"
+    tabindex="-1"
+    class="mx-auto w-full max-w-5xl flex-1 px-6 py-14"
+  >
     <header class="mb-10 space-y-3">
-      <p class="text-sm text-primary">Blog</p>
       <h1 class="font-heading text-4xl font-semibold tracking-tight">
-        Job search notes that stay practical
+        Notes on technical resumes and job-search craft
       </h1>
-      <p class="max-w-3xl text-muted-foreground">
-        A markdown-first publishing workflow inspired by Hugo, powered by Astro
-        content collections.
+      <p class="max-w-[65ch] text-muted-foreground [text-wrap:pretty]">
+        Practical notes on single-column LaTeX formatting, mechanical resume
+        linting, audit-only AI feedback, and tracking applications without
+        spreadsheet chaos.
       </p>
     </header>
 
@@ -46,21 +49,37 @@ const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
                   <Badge variant="secondary">{tag}</Badge>
                 ))}
               </div>
-              <CardTitle>{post.data.title}</CardTitle>
-              <CardDescription>{post.data.description}</CardDescription>
+              <h2 class="font-heading text-lg font-semibold leading-snug tracking-tight">
+                <a
+                  href={`/blog/${post.id}/`}
+                  class="rounded-sm transition-colors hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {post.data.title}
+                </a>
+              </h2>
+              <CardDescription className="[text-wrap:pretty]">
+                {post.data.description}
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <p class="text-xs text-muted-foreground">
+              <time
+                datetime={post.data.date.toISOString()}
+                class="font-mono text-xs tabular-nums text-muted-foreground"
+              >
                 {post.data.date.toLocaleDateString("en-US", {
                   year: "numeric",
                   month: "long",
                   day: "numeric",
+                  timeZone: "UTC",
                 })}
-              </p>
+              </time>
             </CardContent>
-            <CardFooter>
-              <a href={`/blog/${post.id}/`}>
-                <Button>Read article</Button>
+            <CardFooter className="mt-auto">
+              <a
+                href={`/blog/${post.id}/`}
+                class={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Read article <span aria-hidden="true">→</span>
               </a>
             </CardFooter>
           </Card>

@@ -297,9 +297,7 @@ function UsageCard() {
       <CardHeader>
         <CardTitle>AI runs</CardTitle>
         <CardDescription>
-          {usage?.window === 'day'
-            ? 'Shared across resume analysis and import. Your daily limit resets at midnight UTC.'
-            : 'Shared across resume analysis and import. Free runs are a lifetime limit.'}
+          Used for AI resume analysis. Resets daily at midnight UTC.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -311,8 +309,7 @@ function UsageCard() {
               {Math.max(usage.limit - usage.used, 0)} left
             </span>
             <span className="text-sm text-muted-foreground">
-              {usage.used} of {usage.limit} used
-              {usage.resetsAt && `, resets at ${formatDateTime(usage.resetsAt)}`}
+              {usage.used} of {usage.limit} used, resets at {formatDateTime(usage.resetsAt)}
             </span>
           </div>
         )}

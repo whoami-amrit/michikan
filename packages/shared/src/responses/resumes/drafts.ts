@@ -31,4 +31,15 @@ export interface IExtractResumeDraftResponse {
   draft: IResumeDraftResponse;
 }
 
+export interface IGuestExtractResumeResponse {
+  jobId: string;
+  status: ResumeExtractionStatus;
+  name: string;
+  json: IDraftResumeJson;
+  unclassified: IUnclassifiedBlock[] | null;
+  warnings: IExtractionWarning[] | null;
+  extractionError: ResumeExtractionError | null;
+  sourceFilename: string | null;
+}
+
 export type ICreateResumeDraftResponse = IExtractResumeDraftResponse;

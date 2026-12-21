@@ -12,11 +12,13 @@ interface YearMonth {
 }
 
 interface MonthPickerProps {
+  id?: string;
   value?: string;
   onChange?: (value: string | undefined) => void;
   onBlur?: () => void;
   ref?: React.Ref<HTMLButtonElement>;
   disabled?: boolean;
+  invalid?: boolean;
   /** Placeholder text shown when no month is selected. Defaults to 'Select month'. */
   placeholder?: string;
   /** Whether a clear button is shown when a month is selected. */
@@ -55,11 +57,13 @@ const dateToYearMonth = (date: Date): YearMonth => ({
 });
 
 function MonthPicker({
+  id,
   value,
   onChange,
   onBlur,
   ref,
   disabled,
+  invalid = false,
   placeholder = 'Select month',
   clearable = false,
   startMonth,
@@ -119,15 +123,18 @@ function MonthPicker({
   const showClear = Boolean(clearable && selected && !disabled);
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={handleOpenChange} modal>
       <div className="relative flex w-full items-center">
         <PopoverTrigger
           render={
             <Button
+              id={id}
+              type="button"
               ref={ref}
               variant="secondary"
+              aria-invalid={invalid || undefined}
               className={cn(
-                'w-full justify-start font-normal',
+                'w-full justify-start rounded-3xl bg-input/50 px-3 font-normal hover:bg-input/70',
                 !selected && 'text-muted-foreground',
                 showClear && 'pr-9',
               )}
@@ -168,6 +175,7 @@ function MonthPicker({
         <div className="flex h-8 items-center gap-1">
           {view === 'month' && years.length > 1 && (
             <Button
+              type="button"
               variant="ghost"
               size="icon-sm"
               aria-label="Back to years"
@@ -184,9 +192,11 @@ function MonthPicker({
             ? years.map((year) => (
                 <Button
                   key={year}
+                  type="button"
                   ref={year === initialYear ? scrollIntoViewRef : undefined}
                   variant={year === selected?.year ? 'default' : 'ghost'}
                   className={cn(
+                    'tabular-nums',
                     year === now.getFullYear() && year !== selected?.year && 'border-border',
                   )}
                   onClick={() => {
@@ -208,6 +218,7 @@ function MonthPicker({
                 return [
                   <Button
                     key={label}
+                    type="button"
                     variant={isSelected ? 'default' : 'ghost'}
                     onClick={() => {
                       onChange?.(formatValue({ year, month }));

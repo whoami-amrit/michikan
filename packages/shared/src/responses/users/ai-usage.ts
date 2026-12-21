@@ -4,6 +4,6 @@ export interface IAiUsageResponse {
   plan: Plan;
   used: number;
   limit: number;
-  window: 'lifetime' | 'day';
-  resetsAt: string | null;
+  window: 'day';
+  resetsAt: string;
 }
